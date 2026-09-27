@@ -110,6 +110,7 @@ async def create_runtime_session():
             "channel": channel,
             "uid": int(remote_uid),
             "rtc_token": rtc_token,
+            "app_id": os.getenv("AGORA_APP_ID", ""),
         }
 
     except Exception as exc:

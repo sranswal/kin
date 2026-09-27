@@ -1,7 +1,7 @@
 import os
 
-from agora_agent import Agent, Gemini
-from agora_agent.agentkit.vendors import GeminiSTT, SarvamTTS
+from agora_agent.agentkit.agent import Agent
+from agora_agent.agentkit.vendors import GeminiLive
 
 from app.agents.runtime_prompt import build_character_system_prompt
 from app.models.character import KinCharacter
@@ -15,16 +15,11 @@ class RuntimeAgent:
         self.agora = AgoraService()
 
         gemini_api_key = os.getenv("GEMINI_API_KEY")
-        sarvam_api_key = os.getenv("SARVAM_API_KEY")
 
         if not gemini_api_key:
             raise RuntimeError("GEMINI_API_KEY is not configured.")
 
-        if not sarvam_api_key:
-            raise RuntimeError("SARVAM_API_KEY is not configured.")
-
         self.gemini_api_key = gemini_api_key
-        self.sarvam_api_key = sarvam_api_key
 
     def start(
         self,
@@ -32,35 +27,30 @@ class RuntimeAgent:
         channel: str,
         remote_uid: str = "1001",
     ) -> str:
+
         system_prompt = build_character_system_prompt(character)
 
-        llm = Gemini(
+        gemini_live = GeminiLive(
             api_key=self.gemini_api_key,
-            model="gemini-2.5-flash",
-            system_messages=[
-                {
-                    "role": "system",
-                    "content": system_prompt,
-                }
-            ],
-        )
-
-        tts = SarvamTTS(
-            key=self.sarvam_api_key,
-            speaker='shubh',
-            target_language_code='en-IN',
-        )
-
-        stt = GeminiSTT(
-            api_key=self.gemini_api_key,
-            language_codes=["en-IN", "hi-IN"],
+            model="models/gemini-3.8-live",
+            instructions=system_prompt,
+            voice="Puck",
+            language_codes=["en-US"],
+            affective_dialog=True,
+            proactive_audio=True,
+            transcribe_agent=True,
+            transcribe_user=True,
+            greeting_message="Yoo, wassup dawg!",
+            input_modalities=["audio"],
+            output_modalities=["audio"],
         )
 
         agent = (
-            Agent(self.agora.client, greeting="Yoo, wassup dawg!",)
-            .with_stt(stt)
-            .with_llm(llm)
-            .with_tts(tts)
+            Agent(
+                self.agora.client,
+                greeting="Yoo, wassup dawg!",
+            )
+            .with_mllm(gemini_live)
         )
 
         session = agent.create_session(

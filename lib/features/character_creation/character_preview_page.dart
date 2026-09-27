@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:kin/core/config/agora_config.dart';
 import 'package:kin/features/call/kin_call_page.dart';
 import '../../models/kin_character.dart';
 
@@ -200,9 +199,7 @@ class CharacterPreviewPage extends StatelessWidget {
                         onPressed: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => const KinCallPage(
-                                appId: agoraAppId,
-                              ),
+                              builder: (_) => const KinCallPage(),
                             ),
                           );
                         },

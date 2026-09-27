@@ -6,11 +6,11 @@ import 'agora_call_service.dart';
 import 'runtime_api.dart';
 
 class KinCallPage extends StatefulWidget {
-  final String appId;
+  final String? appId;
 
   const KinCallPage({
     super.key,
-    required this.appId,
+    this.appId,
   });
 
   @override
@@ -51,9 +51,18 @@ class _KinCallPageState extends State<KinCallPage>
   Future<void> _startCall() async {
     try {
       final session = await _runtimeApi.createSession();
+      final effectiveAppId = (widget.appId != null && widget.appId!.isNotEmpty)
+          ? widget.appId!
+          : session.appId;
+
+      if (effectiveAppId.isEmpty) {
+        throw Exception(
+          'Agora App ID not configured. Set AGORA_APP_ID in backend or build config.',
+        );
+      }
 
       await _callService.join(
-        appId: widget.appId,
+        appId: effectiveAppId,
         token: session.rtcToken,
         channel: session.channel,
         uid: session.uid,
