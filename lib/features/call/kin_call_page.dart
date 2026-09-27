@@ -48,14 +48,26 @@ class _KinCallPageState extends State<KinCallPage>
       duration: const Duration(milliseconds: 1400),
     )..repeat(reverse: true);
 
+    debugPrint('[KIN_CALL_PAGE] initState() called for character=${widget.character.name} (${widget.character.id})');
     _startCall();
   }
 
   Future<void> _startCall() async {
+    debugPrint('[KIN_CALL_PAGE] _startCall() initiated for characterId=${widget.character.id}');
     try {
+      debugPrint('[KIN_CALL_PAGE] 1. Requesting createSession from runtime API...');
       final session = await _runtimeApi.createSession(
         characterId: widget.character.id,
       );
+      debugPrint(
+        '[KIN_CALL_PAGE] 2. createSession() response: '
+        'channel=${session.channel}, '
+        'uid=${session.uid}, '
+        'agentId=${session.agentId}, '
+        'appId=${session.appId}, '
+        'tokenLength=${session.rtcToken.length}',
+      );
+
       final effectiveAppId = (widget.appId != null && widget.appId!.isNotEmpty)
           ? widget.appId!
           : session.appId;
@@ -66,12 +78,14 @@ class _KinCallPageState extends State<KinCallPage>
         );
       }
 
+      debugPrint('[KIN_CALL_PAGE] 3. Calling _callService.join() with effectiveAppId=$effectiveAppId...');
       await _callService.join(
         appId: effectiveAppId,
         token: session.rtcToken,
         channel: session.channel,
         uid: session.uid,
         onJoined: () {
+          debugPrint('[KIN_CALL_PAGE] CALLBACK onJoined() received.');
           if (!mounted) return;
 
           setState(() {
@@ -82,6 +96,7 @@ class _KinCallPageState extends State<KinCallPage>
           _startCallTimer();
         },
         onRemoteUserJoined: (remoteUid) {
+          debugPrint('[KIN_CALL_PAGE] CALLBACK onRemoteUserJoined: remoteUid=$remoteUid');
           if (!mounted) return;
 
           setState(() {
@@ -89,6 +104,7 @@ class _KinCallPageState extends State<KinCallPage>
           });
         },
         onRemoteUserLeft: (remoteUid) {
+          debugPrint('[KIN_CALL_PAGE] CALLBACK onRemoteUserLeft: remoteUid=$remoteUid');
           if (!mounted) return;
 
           setState(() {
@@ -115,6 +131,7 @@ class _KinCallPageState extends State<KinCallPage>
           }
         },
         onError: (message) {
+          debugPrint('[KIN_CALL_PAGE] CALLBACK onError: message=$message');
           if (!mounted) return;
 
           setState(() {
@@ -123,7 +140,9 @@ class _KinCallPageState extends State<KinCallPage>
           });
         },
       );
-    } catch (error) {
+      debugPrint('[KIN_CALL_PAGE] _callService.join() call returned.');
+    } catch (error, stackTrace) {
+      debugPrint('[KIN_CALL_PAGE] ERROR in _startCall(): $error\n$stackTrace');
       if (!mounted) return;
 
       setState(() {
@@ -173,6 +192,7 @@ class _KinCallPageState extends State<KinCallPage>
   }
 
   Future<void> _leave() async {
+    debugPrint('[KIN_CALL_PAGE] _leave() user initiated. Caller stack trace:\n${StackTrace.current}');
     _callTimer?.cancel();
 
     await _callService.leave();
@@ -184,6 +204,7 @@ class _KinCallPageState extends State<KinCallPage>
 
   @override
   void dispose() {
+    debugPrint('[KIN_CALL_PAGE] dispose() invoked! Caller stack trace:\n${StackTrace.current}');
     _callTimer?.cancel();
     _pulseController.dispose();
     _callService.leave();
