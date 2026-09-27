@@ -1,22 +1,21 @@
 import base64
 import os
-
-import httpx
-from fastapi import HTTPException
-from fastapi.responses import Response
-
 import uuid
+import httpx
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
 
+from app.agents.creator import CreatorAgent
+from app.agents.runtime import RuntimeAgent
+from app.dependencies import get_character_repository
 from app.models.character import (
     CharacterExtractionRequest,
     KinCharacter,
 )
-from app.agents.creator import CreatorAgent
-from app.agents.runtime import RuntimeAgent
-from app.models.demo_character import raj
+from app.repositories.base import CharacterRepository
 from app.services.agora_token import AgoraTokenService
 
 load_dotenv()
@@ -24,8 +23,23 @@ load_dotenv()
 app = FastAPI(
     title="KIN API",
     description="Backend for KIN voice-first AI characters.",
-    version="0.2.1",
+    version="0.3.0",
 )
+
+
+class RuntimeSessionRequest(BaseModel):
+    character_id: str = Field(..., description="ID of the character to start call with")
+
+
+class RuntimeSessionResponse(BaseModel):
+    status: str
+    agent_id: str
+    character_id: str
+    character_name: str
+    channel: str
+    uid: int
+    rtc_token: str
+    app_id: str
 
 
 @app.get("/health")
@@ -33,6 +47,81 @@ async def health():
     return {
         "status": "ok",
         "service": "kin-api",
+    }
+
+
+# Character CRUD Endpoints
+
+
+@app.get("/characters", response_model=list[KinCharacter])
+async def list_characters(
+    repo: CharacterRepository = Depends(get_character_repository),
+):
+    return repo.list()
+
+
+@app.post("/characters", response_model=KinCharacter, status_code=status.HTTP_201_CREATED)
+async def create_character(
+    character: KinCharacter,
+    repo: CharacterRepository = Depends(get_character_repository),
+):
+    try:
+        return repo.create(character)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+
+
+@app.get("/characters/{character_id}", response_model=KinCharacter)
+async def get_character(
+    character_id: str,
+    repo: CharacterRepository = Depends(get_character_repository),
+):
+    character = repo.get(character_id)
+    if not character:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Character '{character_id}' not found.",
+        )
+    return character
+
+
+@app.put("/characters/{character_id}", response_model=KinCharacter)
+async def update_character(
+    character_id: str,
+    character: KinCharacter,
+    repo: CharacterRepository = Depends(get_character_repository),
+):
+    if character.id != character_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Payload character ID does not match URL path.",
+        )
+    try:
+        return repo.update(character)
+    except KeyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Character '{character_id}' not found.",
+        ) from exc
+
+
+@app.delete("/characters/{character_id}")
+async def delete_character(
+    character_id: str,
+    repo: CharacterRepository = Depends(get_character_repository),
+):
+    deleted = repo.delete(character_id)
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Character '{character_id}' not found.",
+        )
+    return {
+        "status": "deleted",
+        "character_id": character_id,
     }
 
 
@@ -51,50 +140,34 @@ async def extract_character(
         ) from exc
 
 
-@app.post("/runtime/test")
-async def test_runtime():
-    try:
-        runtime = RuntimeAgent()
+# Runtime Endpoints
 
-        agent_id = runtime.start(
-            character=raj,
-            channel="kin-raj-test",
-            remote_uid="1001",
+
+@app.post("/runtime/session", response_model=RuntimeSessionResponse)
+async def create_runtime_session(
+    request: RuntimeSessionRequest,
+    repo: CharacterRepository = Depends(get_character_repository),
+):
+    character = repo.get(request.character_id)
+    if not character:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Character '{request.character_id}' not found.",
         )
 
-        return {
-            "status": "started",
-            "agent_id": agent_id,
-            "character_id": raj.id,
-            "character_name": raj.name,
-            "channel": "kin-raj-test",
-        }
-
-    except Exception as exc:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Runtime agent failed: {exc}",
-        ) from exc
-
-
-@app.post("/runtime/session")
-async def create_runtime_session():
     try:
         runtime = RuntimeAgent()
-        session_id = uuid.uuid4().hex[:12]
-        channel = f"kin-raj-{session_id}"
+        session_id = uuid.uuid4().hex[:10]
+        # Clean channel name using character id slug
+        channel_slug = "".join(c for c in character.id if c.isalnum() or c == "-")[:12]
+        channel = f"kin-{channel_slug}-{session_id}"
         remote_uid = "1001"
 
-        try:
-            agent_id = runtime.start(
-                character=raj,
-                channel=channel,
-                remote_uid=remote_uid,
-            )
-        except Exception:
-            import traceback
-            traceback.print_exc()
-            raise
+        agent_id = runtime.start(
+            character=character,
+            channel=channel,
+            remote_uid=remote_uid,
+        )
 
         token_service = AgoraTokenService()
         rtc_token = token_service.generate_rtc_token(
@@ -102,23 +175,26 @@ async def create_runtime_session():
             uid=int(remote_uid),
         )
 
-        return {
-            "status": "started",
-            "agent_id": agent_id,
-            "character_id": raj.id,
-            "character_name": raj.name,
-            "channel": channel,
-            "uid": int(remote_uid),
-            "rtc_token": rtc_token,
-            "app_id": os.getenv("AGORA_APP_ID", ""),
-        }
+        return RuntimeSessionResponse(
+            status="started",
+            agent_id=agent_id,
+            character_id=character.id,
+            character_name=character.name,
+            channel=channel,
+            uid=int(remote_uid),
+            rtc_token=rtc_token,
+            app_id=os.getenv("AGORA_APP_ID", ""),
+        )
 
     except Exception as exc:
         raise HTTPException(
             status_code=500,
             detail=f"Runtime session failed: {exc}",
         ) from exc
-    
+
+
+# Debug Endpoints
+
 
 @app.post("/debug/tts")
 async def debug_tts():
@@ -131,7 +207,7 @@ async def debug_tts():
         )
 
     payload = {
-        "text": "Arre bhai, finally aa gaya? Kya scene hai?",
+        "text": "Hello, this is a test of the speech system.",
         "language_code": "en-IN",
         "speaker": "shubh",
         "model": "bulbul:v3",
@@ -156,7 +232,6 @@ async def debug_tts():
         )
 
     result = response.json()
-
     audios = result.get("audios")
 
     if not audios:
@@ -171,10 +246,7 @@ async def debug_tts():
         content=audio_bytes,
         media_type="audio/wav",
         headers={
-            "X-Sarvam-Request-ID": result.get(
-                "request_id",
-                ""
-            ),
+            "X-Sarvam-Request-ID": result.get("request_id", ""),
         },
     )
 

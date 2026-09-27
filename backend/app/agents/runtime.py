@@ -27,8 +27,8 @@ class RuntimeAgent:
         channel: str,
         remote_uid: str = "1001",
     ) -> str:
-
         system_prompt = build_character_system_prompt(character)
+        greeting = f"Hello! I am {character.name}."
 
         gemini_live = GeminiLive(
             api_key=self.gemini_api_key,
@@ -40,7 +40,7 @@ class RuntimeAgent:
             proactive_audio=True,
             transcribe_agent=True,
             transcribe_user=True,
-            greeting_message="Yoo, wassup dawg!",
+            greeting_message=greeting,
             input_modalities=["audio"],
             output_modalities=["audio"],
         )
@@ -48,7 +48,7 @@ class RuntimeAgent:
         agent = (
             Agent(
                 self.agora.client,
-                greeting="Yoo, wassup dawg!",
+                greeting=greeting,
             )
             .with_mllm(gemini_live)
         )

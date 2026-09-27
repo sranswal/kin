@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:kin/features/call/kin_call_page.dart';
+import '../character/character_api.dart';
 import '../../models/kin_character.dart';
 
 class CharacterPreviewPage extends StatelessWidget {
@@ -196,10 +197,20 @@ class CharacterPreviewPage extends StatelessWidget {
                     width: double.infinity,
                     height: 60,
                     child: ElevatedButton.icon(
-                        onPressed: () {
+                        onPressed: () async {
+                          try {
+                            await CharacterApi().saveCharacter(character);
+                          } catch (e) {
+                            debugPrint('Character save error: $e');
+                          }
+
+                          if (!context.mounted) return;
+
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => const KinCallPage(),
+                              builder: (_) => KinCallPage(
+                                character: character,
+                              ),
                             ),
                           );
                         },

@@ -2,14 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../models/kin_character.dart';
 import 'agora_call_service.dart';
 import 'runtime_api.dart';
 
 class KinCallPage extends StatefulWidget {
+  final KinCharacter character;
   final String? appId;
 
   const KinCallPage({
     super.key,
+    required this.character,
     this.appId,
   });
 
@@ -23,10 +26,10 @@ class _KinCallPageState extends State<KinCallPage>
   final RuntimeApi _runtimeApi = RuntimeApi();
 
   bool _connected = false;
-  bool _rajPresent = false;
+  bool _characterPresent = false;
   bool _loading = true;
   bool _micEnabled = true;
-  bool _rajSpeaking = false;
+  bool _characterSpeaking = false;
   bool _userSpeaking = false;
 
   String? _error;
@@ -50,7 +53,9 @@ class _KinCallPageState extends State<KinCallPage>
 
   Future<void> _startCall() async {
     try {
-      final session = await _runtimeApi.createSession();
+      final session = await _runtimeApi.createSession(
+        characterId: widget.character.id,
+      );
       final effectiveAppId = (widget.appId != null && widget.appId!.isNotEmpty)
           ? widget.appId!
           : session.appId;
@@ -80,15 +85,15 @@ class _KinCallPageState extends State<KinCallPage>
           if (!mounted) return;
 
           setState(() {
-            _rajPresent = true;
+            _characterPresent = true;
           });
         },
         onRemoteUserLeft: (remoteUid) {
           if (!mounted) return;
 
           setState(() {
-            _rajPresent = false;
-            _rajSpeaking = false;
+            _characterPresent = false;
+            _characterSpeaking = false;
           });
         },
         onAudioVolume: ({
@@ -105,7 +110,7 @@ class _KinCallPageState extends State<KinCallPage>
             });
           } else {
             setState(() {
-              _rajSpeaking = volume > 20;
+              _characterSpeaking = volume > 20;
             });
           }
         },
@@ -191,26 +196,26 @@ class _KinCallPageState extends State<KinCallPage>
     }
 
     if (_loading) {
-      return 'Calling Raj...';
+      return 'Calling ${widget.character.name}...';
     }
 
     if (!_connected) {
       return 'Connecting...';
     }
 
-    if (!_rajPresent) {
-      return 'Waiting for Raj...';
+    if (!_characterPresent) {
+      return 'Waiting for ${widget.character.name}...';
     }
 
-    if (_rajSpeaking) {
-      return 'Raj is speaking';
+    if (_characterSpeaking) {
+      return '${widget.character.name} is speaking';
     }
 
     if (_userSpeaking) {
       return 'Listening...';
     }
 
-    return 'Raj is here';
+    return '${widget.character.name} is here';
   }
 
   @override
@@ -228,7 +233,7 @@ class _KinCallPageState extends State<KinCallPage>
               child: AnimatedBuilder(
                 animation: _pulseController,
                 builder: (context, child) {
-                  final opacity = _rajSpeaking
+                  final opacity = _characterSpeaking
                       ? 0.10 + (_pulseController.value * 0.08)
                       : 0.05;
 
@@ -319,7 +324,7 @@ class _KinCallPageState extends State<KinCallPage>
   }
 
   Widget _buildCharacterArea() {
-    final isActive = _rajSpeaking || _userSpeaking;
+    final isActive = _characterSpeaking || _userSpeaking;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -340,9 +345,9 @@ class _KinCallPageState extends State<KinCallPage>
 
         const SizedBox(height: 30),
 
-        const Text(
-          'Raj',
-          style: TextStyle(
+        Text(
+          widget.character.name,
+          style: const TextStyle(
             color: Colors.white,
             fontSize: 30,
             fontWeight: FontWeight.w600,
@@ -360,7 +365,7 @@ class _KinCallPageState extends State<KinCallPage>
             style: TextStyle(
               color: _error != null
                   ? Colors.redAccent
-                  : _rajSpeaking
+                  : _characterSpeaking
                       ? Colors.white
                       : Colors.white54,
               fontSize: 15,
@@ -390,7 +395,7 @@ class _KinCallPageState extends State<KinCallPage>
   }
 
   Widget _buildAvatar() {
-    final isSpeaking = _rajSpeaking;
+    final isSpeaking = _characterSpeaking;
     final isListening = _userSpeaking;
 
     return SizedBox(
@@ -470,7 +475,7 @@ class _KinCallPageState extends State<KinCallPage>
               width: 18,
               height: 18,
               decoration: BoxDecoration(
-                color: _rajPresent
+                color: _characterPresent
                     ? const Color(0xFF6EE7B7)
                     : Colors.white24,
                 shape: BoxShape.circle,

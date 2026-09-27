@@ -43,10 +43,11 @@ class RuntimeSession {
 class RuntimeApi {
   String get baseUrl => AppConfig.backendUrl;
 
-  Future<RuntimeSession> createSession() async {
+  Future<RuntimeSession> createSession({required String characterId}) async {
     final response = await http.post(
       Uri.parse('$baseUrl/runtime/session'),
       headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'character_id': characterId}),
     );
 
     if (response.statusCode != 200) {
