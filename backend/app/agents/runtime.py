@@ -1,11 +1,18 @@
+import logging
 import os
 
 from agora_agent.agentkit.agent import Agent
 from agora_agent.agentkit.vendors import GeminiLive
+from agora_agent.types.mllm_turn_detection import MllmTurnDetection
+from agora_agent.types.mllm_turn_detection_agora_vad_config import (
+    MllmTurnDetectionAgoraVadConfig,
+)
 
 from app.agents.runtime_prompt import build_character_system_prompt
 from app.models.character import KinCharacter
 from app.services.agora import AgoraService
+
+logger = logging.getLogger(__name__)
 
 
 class RuntimeAgent:
@@ -30,19 +37,37 @@ class RuntimeAgent:
         system_prompt = build_character_system_prompt(character)
         greeting = f"Hello! I am {character.name}."
 
+        turn_detection = MllmTurnDetection(
+            mode="agora_vad",
+            agora_vad_config=MllmTurnDetectionAgoraVadConfig(
+                interrupt_duration_ms=160,
+                prefix_padding_ms=800,
+                silence_duration_ms=640,
+                threshold=0.5,
+            ),
+        )
+
+        logger.info(
+            "RuntimeAgent starting session for character '%s' in channel '%s' with turn_detection mode='%s'",
+            character.name,
+            channel,
+            turn_detection.mode,
+        )
+
         gemini_live = GeminiLive(
             api_key=self.gemini_api_key,
             model="models/gemini-3.8-live",
             instructions=system_prompt,
             voice="Puck",
             language_codes=["en-US"],
-            affective_dialog=True,
-            proactive_audio=True,
+            affective_dialog=False,
+            proactive_audio=False,
             transcribe_agent=True,
             transcribe_user=True,
             greeting_message=greeting,
             input_modalities=["audio"],
             output_modalities=["audio"],
+            turn_detection=turn_detection,
         )
 
         agent = (
