@@ -1,4 +1,6 @@
 import os
+import re
+import uuid
 
 from google import genai
 from google.genai import types
@@ -45,7 +47,7 @@ User's character description:
 """
 
         response = await self.client.aio.models.generate_content(
-            model="gemini-2.5-flash-lite",
+            model="gemini-3.5-flash-lite",
             contents=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
@@ -56,4 +58,11 @@ User's character description:
         if not response.parsed:
             raise RuntimeError("Gemini returned no structured character.")
 
-        return KinCharacter.model_validate(response.parsed)
+        character = KinCharacter.model_validate(response.parsed)
+
+        # Enforce unique, collision-free ID formatted as {name_slug}-{unique_suffix}
+        name_slug = re.sub(r"[^a-zA-Z0-9]+", "-", character.name.lower()).strip("-")
+        if not name_slug:
+            name_slug = "kin"
+        unique_suffix = uuid.uuid4().hex[:6]
+        return character.model_copy(update={"id": f"{name_slug}-{unique_suffix}"})

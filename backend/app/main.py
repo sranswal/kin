@@ -4,13 +4,18 @@ import uuid
 import httpx
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app.agents.creator import CreatorAgent
 from app.agents.runtime import RuntimeAgent
 from app.dependencies import get_character_repository
+from app.services.speech import (
+    SpeechProvider,
+    get_speech_provider,
+    resolve_audio_mime_type,
+)
 from app.models.character import (
     CharacterExtractionRequest,
     KinCharacter,
@@ -137,6 +142,29 @@ async def extract_character(
         raise HTTPException(
             status_code=500,
             detail=f"Character creation failed: {exc}",
+        ) from exc
+
+
+class SpeechTranscriptionResponse(BaseModel):
+    transcript: str
+
+
+@app.post("/speech/transcribe", response_model=SpeechTranscriptionResponse)
+async def transcribe_speech(
+    file: UploadFile = File(...),
+    speech_provider: SpeechProvider = Depends(get_speech_provider),
+):
+    try:
+        content = await file.read()
+        if not content:
+            return SpeechTranscriptionResponse(transcript="")
+        mime_type = resolve_audio_mime_type(file.content_type, file.filename)
+        transcript = await speech_provider.transcribe(content, mime_type=mime_type)
+        return SpeechTranscriptionResponse(transcript=transcript)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Speech transcription failed: {exc}",
         ) from exc
 
 

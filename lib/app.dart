@@ -74,23 +74,34 @@ class _KinHomePageState extends State<KinHomePage> {
         builder: (_) => const CharacterCreationPage(),
       ),
     );
+    if (!mounted) return;
     _loadCharacters();
   }
 
-  void _openCharacterPreview(BuildContext context, KinCharacter character) {
-    Navigator.of(context).push(
+  Future<void> _openCharacterPreview(
+    BuildContext context,
+    KinCharacter character,
+  ) async {
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => CharacterPreviewPage(character: character),
       ),
     );
+    if (!mounted) return;
+    _loadCharacters();
   }
 
-  void _startCall(BuildContext context, KinCharacter character) {
-    Navigator.of(context).push(
+  Future<void> _startCall(
+    BuildContext context,
+    KinCharacter character,
+  ) async {
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => KinCallPage(character: character),
       ),
     );
+    if (!mounted) return;
+    _loadCharacters();
   }
 
   @override
