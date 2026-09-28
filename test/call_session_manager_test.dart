@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kin/features/call/call_session_manager.dart';
+import 'package:kin/features/call/call_sound_service.dart';
 import 'package:kin/features/call/minimized_call_banner.dart';
 import 'package:kin/models/kin_character.dart';
 
@@ -84,6 +85,31 @@ void main() {
 
       manager.removeListener(listener);
       manager.resetForTesting();
+    });
+
+    test('startCall is rejected when status is ending or ended', () async {
+      final manager = CallSessionManager.instance;
+      manager.resetForTesting();
+      manager.setStateForTesting(
+        character: testCharacter,
+        status: CallStatus.ending,
+      );
+
+      // Attempt to start call while ending
+      await manager.startCall(testCharacter);
+      // Status must remain ending, not revert to connecting
+      expect(manager.status, equals(CallStatus.ending));
+
+      manager.resetForTesting();
+    });
+
+    test('CallSoundService handles all lifecycle calls gracefully without throwing', () async {
+      final soundService = CallSoundService.noop();
+      await soundService.playConnecting();
+      await soundService.stopConnecting();
+      await soundService.playCallEnded();
+      await soundService.stopAll();
+      soundService.dispose();
     });
   });
 

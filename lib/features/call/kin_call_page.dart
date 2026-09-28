@@ -63,10 +63,11 @@ class _KinCallPageState extends State<KinCallPage>
       return;
     }
     debugPrint('[KIN_CALL_PAGE] Ending call for ${widget.character.name}');
-    await _manager.endCall();
+    final endFuture = _manager.endCall();
     if (mounted) {
       Navigator.of(context).pop();
     }
+    await endFuture;
   }
 
   @override

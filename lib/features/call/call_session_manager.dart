@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/kin_character.dart';
 import 'agora_call_service.dart';
+import 'call_sound_service.dart';
 import 'kin_call_page.dart';
 import 'runtime_api.dart';
 
@@ -24,6 +25,7 @@ class CallSessionManager extends ChangeNotifier {
 
   AgoraCallService _callService = AgoraCallService();
   RuntimeApi _runtimeApi = RuntimeApi();
+  CallSoundService _soundService = CallSoundService();
 
   @visibleForTesting
   set callServiceForTesting(AgoraCallService service) {
@@ -33,6 +35,11 @@ class CallSessionManager extends ChangeNotifier {
   @visibleForTesting
   set runtimeApiForTesting(RuntimeApi api) {
     _runtimeApi = api;
+  }
+
+  @visibleForTesting
+  set soundServiceForTesting(CallSoundService service) {
+    _soundService = service;
   }
 
   @visibleForTesting
@@ -52,6 +59,7 @@ class CallSessionManager extends ChangeNotifier {
   @visibleForTesting
   void resetForTesting() {
     _stopCallTimer();
+    _soundService.stopAll();
     _status = CallStatus.idle;
     _activeCharacter = null;
     _currentSession = null;
@@ -64,9 +72,9 @@ class CallSessionManager extends ChangeNotifier {
     notifyListeners();
   }
 
-
   AgoraCallService get callService => _callService;
   RuntimeApi get runtimeApi => _runtimeApi;
+  CallSoundService get soundService => _soundService;
 
   KinCharacter? _activeCharacter;
   RuntimeSession? _currentSession;
@@ -108,17 +116,68 @@ class CallSessionManager extends ChangeNotifier {
 
   int _callGeneration = 0;
 
+  void _setStatus(CallStatus newStatus, {String? reason}) {
+    if (_status == newStatus) return;
+
+    // Hard guard against illegal transitions during or after teardown:
+    if (_status == CallStatus.ending &&
+        (newStatus == CallStatus.connecting ||
+            newStatus == CallStatus.active ||
+            newStatus == CallStatus.minimized)) {
+      debugPrint(
+        '[CALL] Rejected illegal status transition $_status -> $newStatus${reason != null ? " ($reason)" : ""}',
+      );
+      return;
+    }
+
+    if (_status == CallStatus.ended &&
+        (newStatus == CallStatus.connecting ||
+            newStatus == CallStatus.active ||
+            newStatus == CallStatus.minimized ||
+            newStatus == CallStatus.ending)) {
+      debugPrint(
+        '[CALL] Rejected illegal status transition $_status -> $newStatus${reason != null ? " ($reason)" : ""}',
+      );
+      return;
+    }
+
+    _status = newStatus;
+    debugPrint('[CALL] status -> ${newStatus.name}');
+
+    // Audio cue transitions
+    switch (newStatus) {
+      case CallStatus.connecting:
+        _soundService.playConnecting();
+        break;
+      case CallStatus.active:
+        _soundService.stopConnecting();
+        break;
+      case CallStatus.ending:
+        _soundService.playCallEnded();
+        break;
+      case CallStatus.ended:
+      case CallStatus.idle:
+      case CallStatus.error:
+        _soundService.stopAll();
+        break;
+      case CallStatus.minimized:
+        break;
+    }
+
+    notifyListeners();
+  }
+
   Future<void> startCall(KinCharacter character, {String? appIdOverride}) async {
-    if (_status == CallStatus.ending) {
-      debugPrint('[CALL_SESSION_MANAGER] startCall ignored: call is currently ending');
+    debugPrint('[CALL] start requested');
+    if (_status == CallStatus.ending || _status == CallStatus.ended) {
+      debugPrint('[CALL] startCall rejected: status is $_status');
       return;
     }
 
     if (isCallActive) {
       if (_activeCharacter?.id == character.id) {
         if (_status == CallStatus.minimized) {
-          _status = CallStatus.active;
-          notifyListeners();
+          _setStatus(CallStatus.active, reason: 'un-minimized');
         }
         return;
       } else {
@@ -129,7 +188,6 @@ class CallSessionManager extends ChangeNotifier {
     final int generation = ++_callGeneration;
 
     _activeCharacter = character;
-    _status = CallStatus.connecting;
     _errorMessage = null;
     _callSeconds = 0;
     _characterPresent = false;
@@ -137,7 +195,8 @@ class CallSessionManager extends ChangeNotifier {
     _userSpeaking = false;
     _micEnabled = true;
     _transcriptBuffer.clear();
-    notifyListeners();
+
+    _setStatus(CallStatus.connecting);
 
     try {
       final session = await _runtimeApi.createSession(characterId: character.id);
@@ -146,9 +205,9 @@ class CallSessionManager extends ChangeNotifier {
           _status == CallStatus.ending ||
           _status == CallStatus.ended ||
           _status == CallStatus.idle) {
-        debugPrint('[CALL_SESSION_MANAGER] startCall aborted after createSession');
+        debugPrint('[CALL] startCall aborted after createSession');
         try {
-          await _runtimeApi.endSession(sessionId: session.sessionId, transcript: []);
+          unawaited(_runtimeApi.endSession(sessionId: session.sessionId, transcript: []));
         } catch (_) {}
         return;
       }
@@ -177,9 +236,8 @@ class CallSessionManager extends ChangeNotifier {
               _status == CallStatus.idle) {
             return;
           }
-          _status = CallStatus.active;
           _startCallTimer();
-          notifyListeners();
+          _setStatus(CallStatus.active);
         },
         onRemoteUserJoined: (remoteUid) {
           if (generation != _callGeneration ||
@@ -239,8 +297,7 @@ class CallSessionManager extends ChangeNotifier {
             return;
           }
           _errorMessage = message;
-          _status = CallStatus.error;
-          notifyListeners();
+          _setStatus(CallStatus.error, reason: message);
         },
       );
     } catch (e) {
@@ -251,8 +308,7 @@ class CallSessionManager extends ChangeNotifier {
         return;
       }
       _errorMessage = e.toString();
-      _status = CallStatus.error;
-      notifyListeners();
+      _setStatus(CallStatus.error, reason: e.toString());
       rethrow;
     }
   }
@@ -265,15 +321,13 @@ class CallSessionManager extends ChangeNotifier {
 
   void minimize() {
     if (isCallActive) {
-      _status = CallStatus.minimized;
-      notifyListeners();
+      _setStatus(CallStatus.minimized);
     }
   }
 
   void restore(BuildContext context) {
     if (!isCallActive || _activeCharacter == null) return;
-    _status = CallStatus.active;
-    notifyListeners();
+    _setStatus(CallStatus.active, reason: 'restore');
 
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -296,42 +350,32 @@ class CallSessionManager extends ChangeNotifier {
   }
 
   Future<void> endCall() async {
+    debugPrint('[CALL] end requested');
     if (_status == CallStatus.idle ||
         _status == CallStatus.ending ||
         _status == CallStatus.ended) {
-      debugPrint('[CALL_SESSION_MANAGER] endCall() ignored: current status is $_status');
+      debugPrint('[CALL] endCall ignored: status is already $_status');
       return;
     }
 
     _callGeneration++;
-    _status = CallStatus.ending;
     _stopCallTimer();
-    notifyListeners();
+    _setStatus(CallStatus.ending);
 
     final session = _currentSession;
     final turns = List<Map<String, String>>.from(_transcriptBuffer);
 
+    debugPrint('[AGORA] leave requested');
     try {
       await _callService.leave();
     } catch (e) {
-      debugPrint('[CALL_SESSION_MANAGER] error leaving agora: $e');
+      debugPrint('[AGORA] leave error: $e');
     }
+    debugPrint('[AGORA] leave completed');
 
-    if (session != null) {
-      try {
-        await _runtimeApi.endSession(
-          sessionId: session.sessionId,
-          transcript: turns,
-        );
-      } catch (e) {
-        debugPrint('[CALL_SESSION_MANAGER] error ending session on backend: $e');
-      }
-    }
+    _setStatus(CallStatus.ended);
+    _setStatus(CallStatus.idle);
 
-    _status = CallStatus.ended;
-    notifyListeners();
-
-    _status = CallStatus.idle;
     _activeCharacter = null;
     _currentSession = null;
     _transcriptBuffer.clear();
@@ -340,6 +384,21 @@ class CallSessionManager extends ChangeNotifier {
     _characterSpeaking = false;
     _userSpeaking = false;
     notifyListeners();
+
+    if (session != null) {
+      debugPrint('[SESSION] backend end requested');
+      unawaited(() async {
+        try {
+          await _runtimeApi.endSession(
+            sessionId: session.sessionId,
+            transcript: turns,
+          );
+          debugPrint('[SESSION] backend end completed');
+        } catch (e) {
+          debugPrint('[SESSION] backend end error: $e');
+        }
+      }());
+    }
   }
 
   void _startCallTimer() {
