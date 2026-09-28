@@ -19,6 +19,7 @@ class CallSoundService {
   int _connectingPlayCount = 0;
   int _connectedPlayCount = 0;
   int _callEndedPlayCount = 0;
+  String? _lastPlayedEffect;
 
   bool get isPlayingConnecting => _isPlayingConnecting;
   int get connectingPlayCount => _connectingPlayCount;
@@ -29,13 +30,23 @@ class CallSoundService {
     AudioPlayer? ringPlayer,
     AudioPlayer? effectPlayer,
     bool? disabled,
-  })  : _disabled = disabled ?? (ringPlayer == null && _isRunningInTest()),
-        _ringPlayer = (disabled == true || (ringPlayer == null && _isRunningInTest()))
-            ? null
-            : (ringPlayer ?? AudioPlayer()),
-        _effectPlayer = (disabled == true || (effectPlayer == null && _isRunningInTest()))
-            ? null
-            : (effectPlayer ?? AudioPlayer());
+  }) : _disabled = disabled ?? (ringPlayer == null && _isRunningInTest()),
+       _ringPlayer =
+           (disabled == true || (ringPlayer == null && _isRunningInTest()))
+           ? null
+           : (ringPlayer ?? AudioPlayer()),
+       _effectPlayer =
+           (disabled == true || (effectPlayer == null && _isRunningInTest()))
+           ? null
+           : (effectPlayer ?? AudioPlayer()) {
+    _effectPlayer?.onPlayerComplete.listen((_) {
+      if (_lastPlayedEffect == 'connected') {
+        debugPrint('[SOUND] connected playback completed');
+      } else if (_lastPlayedEffect == 'ended') {
+        debugPrint('[SOUND] ended playback completed');
+      }
+    });
+  }
 
   factory CallSoundService.noop() => CallSoundService(disabled: true);
 
@@ -51,12 +62,12 @@ class CallSoundService {
   Future<void> playConnecting() async {
     _connectingPlayCount++;
     _isPlayingConnecting = true;
+    debugPrint('[SOUND] connecting started');
     if (_disabled || _ringPlayer == null) return;
     try {
       await _ringPlayer.stop();
       await _ringPlayer.setReleaseMode(ReleaseMode.loop);
       await _ringPlayer.play(AssetSource('sounds/call_connecting.wav'));
-      debugPrint('[SOUND] playing connecting ringtone');
     } catch (e) {
       debugPrint('[SOUND] playConnecting error (handled): $e');
     }
@@ -64,11 +75,13 @@ class CallSoundService {
 
   /// Immediately stops the connecting tone.
   Future<void> stopConnecting() async {
-    _isPlayingConnecting = false;
+    if (_isPlayingConnecting) {
+      _isPlayingConnecting = false;
+      debugPrint('[SOUND] connecting stopped');
+    }
     if (_disabled || _ringPlayer == null) return;
     try {
       await _ringPlayer.stop();
-      debugPrint('[SOUND] stopped connecting ringtone');
     } catch (e) {
       debugPrint('[SOUND] stopConnecting error (handled): $e');
     }
@@ -77,13 +90,16 @@ class CallSoundService {
   /// Plays the short, subtle connected chime once.
   Future<void> playConnected() async {
     _connectedPlayCount++;
+    debugPrint('[SOUND] connected requested');
     await stopConnecting();
+    _lastPlayedEffect = 'connected';
     if (_disabled || _effectPlayer == null) return;
     try {
       await _effectPlayer.stop();
+      await _effectPlayer.setVolume(1.0);
       await _effectPlayer.setReleaseMode(ReleaseMode.stop);
       await _effectPlayer.play(AssetSource('sounds/call_connected.wav'));
-      debugPrint('[SOUND] playing connected chime');
+      debugPrint('[SOUND] playing call connected chime');
     } catch (e) {
       debugPrint('[SOUND] playConnected error (handled): $e');
     }
@@ -93,9 +109,11 @@ class CallSoundService {
   Future<void> playCallEnded() async {
     _callEndedPlayCount++;
     await stopConnecting();
+    _lastPlayedEffect = 'ended';
     if (_disabled || _effectPlayer == null) return;
     try {
       await _effectPlayer.stop();
+      await _effectPlayer.setVolume(1.0);
       await _effectPlayer.setReleaseMode(ReleaseMode.stop);
       await _effectPlayer.play(AssetSource('sounds/call_ended.wav'));
       debugPrint('[SOUND] playing call ended chime');

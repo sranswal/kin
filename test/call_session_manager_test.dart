@@ -7,6 +7,8 @@ import 'package:kin/features/call/call_sound_service.dart';
 import 'package:kin/features/call/minimized_call_banner.dart';
 import 'package:kin/models/kin_character.dart';
 
+import 'package:kin/features/call/runtime_api.dart';
+
 class MockSlowAgoraService extends AgoraCallService {
   final Completer<void> leaveCompleter = Completer<void>();
   bool leaveCalled = false;
@@ -15,6 +17,55 @@ class MockSlowAgoraService extends AgoraCallService {
   Future<void> leave() async {
     leaveCalled = true;
     await leaveCompleter.future;
+  }
+}
+
+class MockAgoraServiceWithCallbacks extends AgoraCallService {
+  void Function()? onJoinedCallback;
+  void Function(int remoteUid)? onRemoteUserJoinedCallback;
+
+  @override
+  Future<void> join({
+    required String appId,
+    required String token,
+    required String channel,
+    required int uid,
+    required void Function() onJoined,
+    required void Function(int remoteUid) onRemoteUserJoined,
+    required void Function(int remoteUid) onRemoteUserLeft,
+    required void Function({required int uid, required int volume}) onAudioVolume,
+    required void Function(String message) onError,
+    void Function(String role, String text)? onTranscriptTurn,
+  }) async {
+    onJoinedCallback = onJoined;
+    onRemoteUserJoinedCallback = onRemoteUserJoined;
+  }
+}
+
+class MockRuntimeApi extends RuntimeApi {
+  @override
+  Future<RuntimeSession> createSession({
+    required String characterId,
+    String userId = 'default_user',
+  }) async {
+    return const RuntimeSession(
+      sessionId: 'test-session-123',
+      agentId: 'agent-123',
+      characterId: 'char-test-01',
+      characterName: 'Anya',
+      channel: 'test-channel',
+      uid: 1001,
+      rtcToken: 'mock-token',
+      appId: 'mock-app-id',
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> endSession({
+    required String sessionId,
+    List<Map<String, String>> transcript = const [],
+  }) async {
+    return {'status': 'ok'};
   }
 }
 
@@ -229,6 +280,45 @@ void main() {
       // Status must remain ending, not revert to connecting
       expect(manager.status, equals(CallStatus.ending));
 
+      manager.resetForTesting();
+    });
+
+    test('real runtime call flow: connecting -> onJoined keeps ringing -> onRemoteUserJoined plays connected chime once', () async {
+      final manager = CallSessionManager.instance;
+      manager.resetForTesting();
+
+      final mockAgora = MockAgoraServiceWithCallbacks();
+      final mockApi = MockRuntimeApi();
+      manager.callServiceForTesting = mockAgora;
+      manager.runtimeApiForTesting = mockApi;
+
+      // 1. Start call
+      await manager.startCall(testCharacter);
+      expect(manager.status, equals(CallStatus.connecting));
+      expect(manager.soundService.isPlayingConnecting, isTrue);
+      expect(manager.soundService.connectedPlayCount, equals(0));
+
+      // 2. Local Agora connection established (onJoined)
+      mockAgora.onJoinedCallback?.call();
+      // Ringing should STILL be playing because agent has not joined yet!
+      expect(manager.status, equals(CallStatus.connecting));
+      expect(manager.soundService.isPlayingConnecting, isTrue);
+      expect(manager.soundService.connectedPlayCount, equals(0));
+
+      // 3. Remote agent joins the channel (onRemoteUserJoined)
+      mockAgora.onRemoteUserJoinedCallback?.call(9999);
+      // Ringing stops, connected chime plays once, status becomes active!
+      expect(manager.status, equals(CallStatus.active));
+      expect(manager.soundService.isPlayingConnecting, isFalse);
+      expect(manager.soundService.connectedPlayCount, equals(1));
+
+      // 4. Repeated remote user events do not replay connected chime
+      mockAgora.onRemoteUserJoinedCallback?.call(9999);
+      expect(manager.soundService.connectedPlayCount, equals(1));
+
+      // Cleanup
+      manager.callServiceForTesting = AgoraCallService();
+      manager.runtimeApiForTesting = RuntimeApi();
       manager.resetForTesting();
     });
 

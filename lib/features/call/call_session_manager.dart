@@ -254,8 +254,11 @@ class CallSessionManager extends ChangeNotifier {
               _status == CallStatus.idle) {
             return;
           }
-          _startCallTimer();
-          _setStatus(CallStatus.active);
+          debugPrint('[CALL] Agora connection established');
+          if (_characterPresent) {
+            _startCallTimer();
+            _setStatus(CallStatus.active, reason: 'channel joined and character already present');
+          }
         },
         onRemoteUserJoined: (remoteUid) {
           if (generation != _callGeneration ||
@@ -264,8 +267,10 @@ class CallSessionManager extends ChangeNotifier {
               _status == CallStatus.idle) {
             return;
           }
+          debugPrint('[CALL] agent/user joined: remoteUid=$remoteUid');
           _characterPresent = true;
-          notifyListeners();
+          _startCallTimer();
+          _setStatus(CallStatus.active, reason: 'agent joined');
         },
         onRemoteUserLeft: (remoteUid) {
           if (generation != _callGeneration ||
@@ -274,6 +279,7 @@ class CallSessionManager extends ChangeNotifier {
               _status == CallStatus.idle) {
             return;
           }
+          debugPrint('[CALL] agent/user left: remoteUid=$remoteUid');
           _characterPresent = false;
           notifyListeners();
         },
@@ -291,6 +297,12 @@ class CallSessionManager extends ChangeNotifier {
               notifyListeners();
             }
           } else {
+            if (!_characterPresent || _status == CallStatus.connecting) {
+              debugPrint('[CALL] agent/user joined via volume detection: remoteUid=$uid');
+              _characterPresent = true;
+              _startCallTimer();
+              _setStatus(CallStatus.active, reason: 'remote audio volume');
+            }
             final isSpeaking = volume > 8;
             if (_characterSpeaking != isSpeaking) {
               _characterSpeaking = isSpeaking;
@@ -304,6 +316,12 @@ class CallSessionManager extends ChangeNotifier {
               _status == CallStatus.ended ||
               _status == CallStatus.idle) {
             return;
+          }
+          if (role == 'assistant' && (!_characterPresent || _status == CallStatus.connecting)) {
+            debugPrint('[CALL] agent/user joined via transcript turn');
+            _characterPresent = true;
+            _startCallTimer();
+            _setStatus(CallStatus.active, reason: 'assistant transcript');
           }
           recordTranscriptTurn(role, text);
         },
