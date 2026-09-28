@@ -75,6 +75,7 @@ class RuntimeAgent:
         memories = self.memory_repo.get_memories(
             character.id, user_id=user_id, limit=8
         )
+        print(f"[MEMORY] retrieved={len(memories)}", flush=True)
         mem_msg = f"[MEMORY] retrieved for next session: {len(memories)} memories"
         print(mem_msg, flush=True)
         logger.info(mem_msg)

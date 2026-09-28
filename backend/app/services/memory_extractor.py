@@ -2,16 +2,32 @@ import logging
 import os
 from google import genai
 from google.genai import types
+from pydantic import BaseModel, Field
 
 from app.models.character import KinCharacter
 from app.models.memory import ExtractedMemory, MemoryExtractionResult
-from app.models.session import TranscriptTurn
+from app.models.session import (
+    CharacterRelationship,
+    RelationshipDelta,
+    TranscriptTurn,
+)
 
 logger = logging.getLogger(__name__)
 
 
+class SessionAnalysisResult(BaseModel):
+    memories: list[ExtractedMemory] = Field(
+        default_factory=list,
+        description="Durable facts, preferences, events, or promises learned about the user.",
+    )
+    relationship_delta: RelationshipDelta = Field(
+        default_factory=RelationshipDelta,
+        description="Gradual shifts in trust, familiarity, affection, respect, and tension based on the conversation.",
+    )
+
+
 class MemoryExtractor:
-    """Extracts persistent, high-value memories from a conversation transcript."""
+    """Extracts persistent memories and relationship dynamics from conversation transcripts."""
 
     def __init__(self, api_key: str | None = None) -> None:
         self.api_key = api_key or os.getenv("GEMINI_API_KEY")
@@ -20,27 +36,37 @@ class MemoryExtractor:
         else:
             self.client = None
 
-    async def extract_memories(
+    async def extract_session_data(
         self,
         transcript: list[TranscriptTurn],
         character: KinCharacter,
-    ) -> list[ExtractedMemory]:
-        """Extracts durable memories from transcript turns."""
+        relationship: CharacterRelationship | None = None,
+    ) -> tuple[list[ExtractedMemory], RelationshipDelta]:
+        """Analyzes transcript to extract memories and relationship shifts in a single LLM call."""
         if not transcript or len(transcript) == 0:
-            return []
+            return [], RelationshipDelta(familiarity_change=0)
 
-        # Filter out empty turns
         valid_turns = [
             turn for turn in transcript if turn.text and turn.text.strip()
         ]
         if not valid_turns:
-            return []
+            return [], RelationshipDelta(familiarity_change=0)
+
+        # Baseline fallback if Gemini is offline
+        default_delta = RelationshipDelta(
+            trust_change=2,
+            familiarity_change=5,
+            affection_change=2,
+            respect_change=2,
+            tension_change=0,
+            summary_of_interaction="Pleasant brief conversation.",
+        )
 
         if not self.client:
             logger.warning(
-                "GEMINI_API_KEY not configured. Skipping memory extraction."
+                "GEMINI_API_KEY not configured. Using deterministic fallback for relationship update."
             )
-            return []
+            return [], default_delta
 
         formatted_dialogue = []
         for turn in valid_turns:
@@ -52,31 +78,33 @@ class MemoryExtractor:
             formatted_dialogue.append(f"{speaker}: {turn.text.strip()}")
 
         dialogue_text = "\n".join(formatted_dialogue)
+        current_trust = relationship.trust if relationship else 20
+        current_familiarity = relationship.familiarity if relationship else 10
+        current_tension = relationship.tension if relationship else 0
 
         prompt = f"""
-You are the Memory Extraction Engine for KIN.
+You are the Cognitive & Relationship Engine for KIN.
 
 Review the conversation between the user and character '{character.name}'.
+Current relationship standing: Trust={current_trust}/100, Familiarity={current_familiarity}/100, Tension={current_tension}/100.
+
+1. MEMORY EXTRACTION:
 Extract durable, meaningful memories about the user and their relationship with {character.name}.
-
-DO NOT extract:
-- Trivial small talk, conversational filler, greetings, or goodbyes (e.g., "hi", "how are you", "see you").
-- Temporary communication meta-chatter.
-- Generic character lines.
-
+DO NOT extract trivial small talk, conversational filler, greetings, or goodbyes (e.g. "hi", "how are you").
 DO extract:
-- Facts about the user (e.g. profession, family, pets, hometown, current projects).
-- User preferences (e.g. food tastes, hobbies, dislikes).
-- Important events, interviews, trips, or deadlines.
-- Promises, commitments, or future plans made by either the user or {character.name}.
-- Relationship milestones or meaningful shared experiences.
+- Facts about the user (profession, family, pets, projects, background).
+- User preferences (food, music, hobbies, dislikes).
+- Important events, interviews, deadlines, commitments.
+- Shared promises or plans.
 
-Each memory statement must:
-- Be written concisely as a durable third-person note about the user (e.g. "User has an interview at Thales next week").
-- Have an appropriate category: 'fact', 'preference', 'event', 'promise', 'conflict', 'shared_experience', or 'relationship'.
-- Have an importance score between 0.1 and 1.0 (with major life events/commitments >= 0.8).
-
-If nothing memorable or meaningful was shared, return an empty list.
+2. RELATIONSHIP DYNAMICS:
+Evaluate how this interaction affected their human relationship. Changes must be GRADUAL (typically -10 to +10):
+- trust_change (-15 to +15): Increases with honest openness, consistency; decreases with lying, betrayal.
+- familiarity_change (0 to +15): Increases naturally as they talk and get to know each other (usually +4 to +8).
+- affection_change (-15 to +15): Increases with warm banter, shared humor, kindness; decreases with hostility.
+- respect_change (-15 to +15): Increases with thoughtful/insightful discussion; decreases with dismissiveness.
+- tension_change (-20 to +25): Increases with argument, rudeness, insulting character; decreases with resolution, apology, warm tone.
+- new_milestone: Set if a meaningful milestone was reached (e.g. 'Inside joke formed', 'Shared recurring topic', 'Significant disagreement', 'Trust established', 'Reconciliation').
 
 Conversation Transcript:
 {dialogue_text}
@@ -88,16 +116,26 @@ Conversation Transcript:
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
-                    response_schema=MemoryExtractionResult,
+                    response_schema=SessionAnalysisResult,
                     temperature=0.2,
                 ),
             )
 
-            if response.parsed and isinstance(
-                response.parsed, MemoryExtractionResult
-            ):
-                return response.parsed.memories
-            return []
+            if response.parsed:
+                if isinstance(response.parsed, SessionAnalysisResult):
+                    return response.parsed.memories, response.parsed.relationship_delta
+                elif hasattr(response.parsed, "memories"):
+                    return response.parsed.memories, default_delta
+            return [], default_delta
         except Exception as exc:
-            logger.error("Failed to extract memories via Gemini: %s", exc)
-            return []
+            logger.error("Failed to analyze session via Gemini: %s", exc)
+            return [], default_delta
+
+    async def extract_memories(
+        self,
+        transcript: list[TranscriptTurn],
+        character: KinCharacter,
+    ) -> list[ExtractedMemory]:
+        """Backward-compatible helper that delegates to extract_session_data."""
+        memories, _ = await self.extract_session_data(transcript, character)
+        return memories

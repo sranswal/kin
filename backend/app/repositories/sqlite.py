@@ -404,6 +404,12 @@ class SQLiteRelationshipRepository(RelationshipRepository):
                     character_id TEXT NOT NULL,
                     user_id TEXT NOT NULL,
                     relationship_score REAL NOT NULL,
+                    trust INTEGER NOT NULL DEFAULT 20,
+                    familiarity INTEGER NOT NULL DEFAULT 10,
+                    affection INTEGER NOT NULL DEFAULT 15,
+                    respect INTEGER NOT NULL DEFAULT 30,
+                    tension INTEGER NOT NULL DEFAULT 0,
+                    milestones TEXT NOT NULL DEFAULT '[]',
                     total_sessions INTEGER NOT NULL,
                     last_session_at TIMESTAMP,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -412,6 +418,19 @@ class SQLiteRelationshipRepository(RelationshipRepository):
                 );
                 """
             )
+            # Safe schema migration for existing databases
+            for col, col_def in [
+                ("trust", "INTEGER NOT NULL DEFAULT 20"),
+                ("familiarity", "INTEGER NOT NULL DEFAULT 10"),
+                ("affection", "INTEGER NOT NULL DEFAULT 15"),
+                ("respect", "INTEGER NOT NULL DEFAULT 30"),
+                ("tension", "INTEGER NOT NULL DEFAULT 0"),
+                ("milestones", "TEXT NOT NULL DEFAULT '[]'"),
+            ]:
+                try:
+                    conn.execute(f"ALTER TABLE character_relationships ADD COLUMN {col} {col_def};")
+                except sqlite3.OperationalError:
+                    pass
             conn.commit()
 
     def get_relationship(
@@ -420,7 +439,7 @@ class SQLiteRelationshipRepository(RelationshipRepository):
         with self._get_connection() as conn:
             cursor = conn.execute(
                 """
-                SELECT character_id, user_id, relationship_score, total_sessions, last_session_at, created_at, updated_at
+                SELECT *
                 FROM character_relationships
                 WHERE character_id = ? AND user_id = ?;
                 """,
@@ -428,10 +447,24 @@ class SQLiteRelationshipRepository(RelationshipRepository):
             )
             row = cursor.fetchone()
             if row:
+                row_keys = row.keys()
+                milestones = []
+                if "milestones" in row_keys and row["milestones"]:
+                    try:
+                        milestones = json.loads(row["milestones"])
+                    except Exception:
+                        milestones = []
+
                 return CharacterRelationship(
                     character_id=row["character_id"],
                     user_id=row["user_id"],
                     relationship_score=row["relationship_score"],
+                    trust=row["trust"] if "trust" in row_keys and row["trust"] is not None else 20,
+                    familiarity=row["familiarity"] if "familiarity" in row_keys and row["familiarity"] is not None else 10,
+                    affection=row["affection"] if "affection" in row_keys and row["affection"] is not None else 15,
+                    respect=row["respect"] if "respect" in row_keys and row["respect"] is not None else 30,
+                    tension=row["tension"] if "tension" in row_keys and row["tension"] is not None else 0,
+                    milestones=milestones,
                     total_sessions=row["total_sessions"],
                     last_session_at=str(row["last_session_at"])
                     if row["last_session_at"]
@@ -444,6 +477,12 @@ class SQLiteRelationshipRepository(RelationshipRepository):
                 character_id=character_id,
                 user_id=user_id,
                 relationship_score=0.5,
+                trust=20,
+                familiarity=10,
+                affection=15,
+                respect=30,
+                tension=0,
+                milestones=[],
                 total_sessions=0,
             )
 
@@ -452,6 +491,12 @@ class SQLiteRelationshipRepository(RelationshipRepository):
         character_id: str,
         user_id: str = "default_user",
         relationship_score: float | None = None,
+        trust_delta: int = 0,
+        familiarity_delta: int = 0,
+        affection_delta: int = 0,
+        respect_delta: int = 0,
+        tension_delta: int = 0,
+        new_milestone: str | None = None,
         increment_sessions: bool = True,
         last_session_at: str | None = None,
     ) -> CharacterRelationship:
@@ -460,20 +505,49 @@ class SQLiteRelationshipRepository(RelationshipRepository):
         new_total = (
             current.total_sessions + 1 if increment_sessions else current.total_sessions
         )
+
+        # Calculate new bounded scores (0-100)
+        new_trust = max(0, min(100, current.trust + trust_delta))
+        new_familiarity = max(0, min(100, current.familiarity + familiarity_delta))
+        new_affection = max(0, min(100, current.affection + affection_delta))
+        new_respect = max(0, min(100, current.respect + respect_delta))
+        new_tension = max(0, min(100, current.tension + tension_delta))
+
+        # Update milestones
+        milestones = list(current.milestones)
+        if new_total >= 1 and "First conversation" not in milestones:
+            milestones.append("First conversation")
+        if new_milestone and new_milestone not in milestones:
+            milestones.append(new_milestone)
+        if new_familiarity >= 40 and "Became familiar" not in milestones:
+            milestones.append("Became familiar")
+        if new_trust >= 60 and "Trust established" not in milestones:
+            milestones.append("Trust established")
+        if new_familiarity >= 70 and "Long-term familiarity" not in milestones:
+            milestones.append("Long-term familiarity")
+        if new_tension >= 40 and "Significant disagreement" not in milestones:
+            milestones.append("Significant disagreement")
+
+        # Composite relationship score
         if relationship_score is not None:
             new_score = max(0.0, min(1.0, relationship_score))
         else:
-            # Gradual positive affinity (+0.02) per completed conversation, up to 1.0
-            new_score = min(1.0, round(current.relationship_score + 0.02, 3))
+            new_score = round(min(1.0, current.relationship_score + 0.02), 3)
 
         with self._get_connection() as conn:
             conn.execute(
                 """
                 INSERT INTO character_relationships
-                (character_id, user_id, relationship_score, total_sessions, last_session_at, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                (character_id, user_id, relationship_score, trust, familiarity, affection, respect, tension, milestones, total_sessions, last_session_at, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(character_id, user_id) DO UPDATE SET
                     relationship_score = excluded.relationship_score,
+                    trust = excluded.trust,
+                    familiarity = excluded.familiarity,
+                    affection = excluded.affection,
+                    respect = excluded.respect,
+                    tension = excluded.tension,
+                    milestones = excluded.milestones,
                     total_sessions = excluded.total_sessions,
                     last_session_at = excluded.last_session_at,
                     updated_at = excluded.updated_at;
@@ -482,6 +556,12 @@ class SQLiteRelationshipRepository(RelationshipRepository):
                     character_id,
                     user_id,
                     new_score,
+                    new_trust,
+                    new_familiarity,
+                    new_affection,
+                    new_respect,
+                    new_tension,
+                    json.dumps(milestones),
                     new_total,
                     now,
                     current.created_at,

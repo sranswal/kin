@@ -69,4 +69,22 @@ class CharacterApi {
     );
     return response.statusCode == 200;
   }
+
+  Future<Map<String, dynamic>?> getRelationship(
+    String characterId, {
+    String userId = 'default_user',
+  }) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/characters/$characterId/relationship?user_id=$userId'),
+        headers: {'Accept': 'application/json'},
+      );
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
 }

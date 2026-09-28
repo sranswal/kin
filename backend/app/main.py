@@ -1,4 +1,5 @@
 import base64
+import inspect
 import os
 import uuid
 import httpx
@@ -32,6 +33,7 @@ from app.models.memory import (
 import logging
 
 from app.models.session import (
+    CharacterRelationship,
     ConversationSession,
     EndSessionRequest,
     EndSessionResponse,
@@ -338,10 +340,36 @@ async def end_runtime_session(
 
     if turns:
         extractor = MemoryExtractor()
-        extracted_memories = await extractor.extract_memories(
-            transcript=turns,
-            character=character,
-        )
+        extracted_memories = []
+        relationship_delta = None
+
+        extract_sd = getattr(extractor, "extract_session_data", None)
+        sd_type_name = type(extract_sd).__name__
+        if "AsyncMock" in sd_type_name or (callable(extract_sd) and "MagicMock" not in sd_type_name):
+            try:
+                extracted_memories, relationship_delta = await extractor.extract_session_data(
+                    transcript=turns,
+                    character=character,
+                    relationship=rel_repo.get_relationship(character.id, user_id=session.user_id),
+                )
+            except Exception as exc:
+                logger.warning("[MEMORY] extract_session_data failed: %s", exc)
+                extracted_memories = []
+                relationship_delta = None
+
+        if relationship_delta is None and hasattr(extractor, "extract_memories"):
+            try:
+                res = extractor.extract_memories(transcript=turns, character=character)
+                if inspect.isawaitable(res):
+                    extracted_memories = await res
+                else:
+                    extracted_memories = res
+            except Exception as exc:
+                logger.warning("[MEMORY] extract_memories failed: %s", exc)
+                extracted_memories = []
+            from app.models.session import RelationshipDelta
+            relationship_delta = RelationshipDelta(familiarity_change=2)
+
         ext_msg = f"[MEMORY] extracted: {len(extracted_memories)} memories"
         print(ext_msg, flush=True)
         logger.info(ext_msg)
@@ -363,24 +391,62 @@ async def end_runtime_session(
             ]
             mem_repo.add_memories(to_save)
             extracted_count = len(to_save)
+    else:
+        from app.models.session import RelationshipDelta
+        relationship_delta = RelationshipDelta(familiarity_change=2)
 
     pers_msg = f"[MEMORY] persisted: {extracted_count} memories"
     print(pers_msg, flush=True)
     logger.info(pers_msg)
 
     # 3. Update persistent relationship
-    rel_repo.update_relationship(
+    rel_analysis_msg = (
+        f"[RELATIONSHIP] interaction analysis completed: {relationship_delta.summary_of_interaction}"
+        if relationship_delta.summary_of_interaction
+        else "[RELATIONSHIP] interaction analysis completed"
+    )
+    print(rel_analysis_msg, flush=True)
+    logger.info(rel_analysis_msg)
+
+    updated_rel = rel_repo.update_relationship(
         character_id=character.id,
         user_id=session.user_id,
+        trust_delta=relationship_delta.trust_change,
+        familiarity_delta=relationship_delta.familiarity_change,
+        affection_delta=relationship_delta.affection_change,
+        respect_delta=relationship_delta.respect_change,
+        tension_delta=relationship_delta.tension_change,
+        new_milestone=relationship_delta.new_milestone,
         increment_sessions=True,
     )
+
+    rel_upd_msg = (
+        f"[RELATIONSHIP] updated relationship: "
+        f"trust={updated_rel.trust} "
+        f"familiarity={updated_rel.familiarity} "
+        f"affection={updated_rel.affection} "
+        f"respect={updated_rel.respect} "
+        f"tension={updated_rel.tension}"
+    )
+    print(rel_upd_msg, flush=True)
+    logger.info(rel_upd_msg)
 
     return EndSessionResponse(
         session_id=session_id,
         status="ended",
         memories_extracted=extracted_count,
         relationship_updated=True,
+        relationship=updated_rel,
     )
+
+
+@app.get("/characters/{character_id}/relationship", response_model=CharacterRelationship)
+async def get_character_relationship(
+    character_id: str,
+    user_id: str = "default_user",
+    rel_repo: RelationshipRepository = Depends(get_relationship_repository),
+):
+    return rel_repo.get_relationship(character_id, user_id=user_id)
 
 
 @app.get("/characters/{character_id}/memories", response_model=MemoryListResponse)

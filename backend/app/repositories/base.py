@@ -101,6 +101,12 @@ class RelationshipRepository(ABC):
         character_id: str,
         user_id: str = "default_user",
         relationship_score: float | None = None,
+        trust_delta: int = 0,
+        familiarity_delta: int = 0,
+        affection_delta: int = 0,
+        respect_delta: int = 0,
+        tension_delta: int = 0,
+        new_milestone: str | None = None,
         increment_sessions: bool = True,
         last_session_at: str | None = None,
     ) -> CharacterRelationship:

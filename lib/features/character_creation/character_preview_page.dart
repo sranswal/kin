@@ -3,7 +3,7 @@ import 'package:kin/features/call/kin_call_page.dart';
 import '../character/character_api.dart';
 import '../../models/kin_character.dart';
 
-class CharacterPreviewPage extends StatelessWidget {
+class CharacterPreviewPage extends StatefulWidget {
   final KinCharacter character;
 
   const CharacterPreviewPage({
@@ -12,13 +12,243 @@ class CharacterPreviewPage extends StatelessWidget {
   });
 
   @override
+  State<CharacterPreviewPage> createState() => _CharacterPreviewPageState();
+}
+
+class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
+  late KinCharacter _character;
+  Future<Map<String, dynamic>?>? _relationshipFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _character = widget.character;
+    _fetchRelationship();
+  }
+
+  void _fetchRelationship() {
+    setState(() {
+      _relationshipFuture = CharacterApi().getRelationship(_character.id);
+    });
+  }
+
+  void _openEditDialog() {
+    final roleController = TextEditingController(text: _character.role);
+    final traitsController = TextEditingController(
+      text: _character.personality.traits.join(', '),
+    );
+    final backstoryController = TextEditingController(
+      text: _character.story.backstory,
+    );
+    final likesController = TextEditingController(
+      text: _character.behavior.likes.join(', '),
+    );
+    final dislikesController = TextEditingController(
+      text: _character.behavior.dislikes.join(', '),
+    );
+    final boundariesController = TextEditingController(
+      text: _character.behavior.boundaries.join(', '),
+    );
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF141416),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: EdgeInsets.only(
+            left: 24,
+            right: 24,
+            top: 24,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Edit ${_character.name}',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, color: Colors.white54),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Adjust persona details, knowledge boundaries, and traits.',
+                  style: TextStyle(fontSize: 13, color: Colors.white38),
+                ),
+                const SizedBox(height: 20),
+                _EditTextField(
+                  label: 'Profession / Role (Sets Knowledge Boundaries)',
+                  controller: roleController,
+                  hintText: 'e.g. Neighborhood Barber, Software Engineer',
+                ),
+                const SizedBox(height: 14),
+                _EditTextField(
+                  label: 'Personality Traits (comma-separated)',
+                  controller: traitsController,
+                  hintText: 'e.g. sarcastic, confident, loyal',
+                ),
+                const SizedBox(height: 14),
+                _EditTextField(
+                  label: 'Backstory & Life Experience',
+                  controller: backstoryController,
+                  maxLines: 3,
+                  hintText: 'Describe their background, daily life, and history.',
+                ),
+                const SizedBox(height: 14),
+                _EditTextField(
+                  label: 'Likes (comma-separated)',
+                  controller: likesController,
+                  hintText: 'e.g. spicy food, cooking, debate',
+                ),
+                const SizedBox(height: 14),
+                _EditTextField(
+                  label: 'Dislikes (comma-separated)',
+                  controller: dislikesController,
+                  hintText: 'e.g. admitting defeat, unsolicited advice',
+                ),
+                const SizedBox(height: 14),
+                _EditTextField(
+                  label: 'Behavioral Boundaries (comma-separated)',
+                  controller: boundariesController,
+                  hintText: 'e.g. keep teasing friendly, never truly insult',
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      final updatedTraits = traitsController.text
+                          .split(',')
+                          .map((e) => e.trim())
+                          .where((e) => e.isNotEmpty)
+                          .toList();
+
+                      final updatedLikes = likesController.text
+                          .split(',')
+                          .map((e) => e.trim())
+                          .where((e) => e.isNotEmpty)
+                          .toList();
+
+                      final updatedDislikes = dislikesController.text
+                          .split(',')
+                          .map((e) => e.trim())
+                          .where((e) => e.isNotEmpty)
+                          .toList();
+
+                      final updatedBoundaries = boundariesController.text
+                          .split(',')
+                          .map((e) => e.trim())
+                          .where((e) => e.isNotEmpty)
+                          .toList();
+
+                      final updatedCharacter = KinCharacter(
+                        id: _character.id,
+                        name: _character.name,
+                        age: _character.age,
+                        role: roleController.text.trim().isNotEmpty
+                            ? roleController.text.trim()
+                            : _character.role,
+                        appearance: _character.appearance,
+                        personality: Personality(
+                          traits: updatedTraits.isNotEmpty
+                              ? updatedTraits
+                              : _character.personality.traits,
+                          humor: _character.personality.humor,
+                          confidence: _character.personality.confidence,
+                          empathy: _character.personality.empathy,
+                          patience: _character.personality.patience,
+                          emotionalVolatility:
+                              _character.personality.emotionalVolatility,
+                        ),
+                        story: Story(
+                          backstory: backstoryController.text.trim().isNotEmpty
+                              ? backstoryController.text.trim()
+                              : _character.story.backstory,
+                          relationships: _character.story.relationships,
+                          experiences: _character.story.experiences,
+                          goals: _character.story.goals,
+                        ),
+                        behavior: Behavior(
+                          rules: _character.behavior.rules,
+                          likes: updatedLikes,
+                          dislikes: updatedDislikes,
+                          triggers: _character.behavior.triggers,
+                          boundaries: updatedBoundaries,
+                        ),
+                        secrets: _character.secrets,
+                        voice: _character.voice,
+                        languages: _character.languages,
+                        state: _character.state,
+                      );
+
+                      try {
+                        await CharacterApi().saveCharacter(updatedCharacter);
+                      } catch (e) {
+                        debugPrint('Failed to save updated character: $e');
+                      }
+
+                      if (!mounted || !ctx.mounted) return;
+                      setState(() {
+                        _character = updatedCharacter;
+                      });
+                      Navigator.of(ctx).pop();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Persona updated successfully'),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: Colors.black,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text(
+                      'Save Changes',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1000),
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(
                 horizontal: 32,
                 vertical: 28,
@@ -43,11 +273,26 @@ class CharacterPreviewPage extends StatelessWidget {
                         ),
                       ),
                       const Spacer(),
-                      const SizedBox(width: 48),
+                      TextButton.icon(
+                        onPressed: _openEditDialog,
+                        icon: const Icon(Icons.tune_rounded, size: 16),
+                        label: const Text('Edit Persona'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.white70,
+                          backgroundColor: Colors.white.withValues(alpha: 0.06),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(100),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
 
-                  const SizedBox(height: 48),
+                  const SizedBox(height: 40),
 
                   // Character identity
                   Row(
@@ -55,8 +300,8 @@ class CharacterPreviewPage extends StatelessWidget {
                     children: [
                       // Avatar placeholder
                       Container(
-                        width: 150,
-                        height: 150,
+                        width: 140,
+                        height: 140,
                         decoration: BoxDecoration(
                           color: const Color(0xFF171719),
                           borderRadius: BorderRadius.circular(28),
@@ -66,7 +311,7 @@ class CharacterPreviewPage extends StatelessWidget {
                         ),
                         child: const Icon(
                           Icons.person_outline_rounded,
-                          size: 64,
+                          size: 60,
                           color: Colors.white24,
                         ),
                       ),
@@ -86,9 +331,9 @@ class CharacterPreviewPage extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              character.name,
+                              _character.name,
                               style: const TextStyle(
-                                fontSize: 48,
+                                fontSize: 44,
                                 fontWeight: FontWeight.w600,
                                 letterSpacing: -1.5,
                               ),
@@ -96,9 +341,9 @@ class CharacterPreviewPage extends StatelessWidget {
                             const SizedBox(height: 8),
                             Text(
                               [
-                                if (character.age != null)
-                                  '${character.age}',
-                                character.role,
+                                if (_character.age != null)
+                                  '${_character.age}',
+                                _character.role,
                               ].join(' · '),
                               style: const TextStyle(
                                 fontSize: 16,
@@ -111,7 +356,163 @@ class CharacterPreviewPage extends StatelessWidget {
                     ],
                   ),
 
-                  const SizedBox(height: 42),
+                  const SizedBox(height: 36),
+
+                  // Relationship State & Connection Card (M5)
+                  FutureBuilder<Map<String, dynamic>?>(
+                    future: _relationshipFuture,
+                    builder: (context, snapshot) {
+                      final relData = snapshot.data;
+                      final connectionLevel = relData?['connection_level'] as String? ??
+                          'New Acquaintance';
+                      final trust = (relData?['trust'] as num?)?.toInt() ?? 20;
+                      final familiarity =
+                          (relData?['familiarity'] as num?)?.toInt() ?? 10;
+                      final affection =
+                          (relData?['affection'] as num?)?.toInt() ?? 15;
+                      final respect =
+                          (relData?['respect'] as num?)?.toInt() ?? 30;
+                      final tension =
+                          (relData?['tension'] as num?)?.toInt() ?? 0;
+                      final rawMilestones = relData?['milestones'] as List<dynamic>?;
+                      final milestones = rawMilestones
+                              ?.map((e) => e.toString())
+                              .toList() ??
+                          [];
+
+                      return Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(22),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF111113),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.08),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.favorite_rounded,
+                                  size: 18,
+                                  color: Color(0xFFFF5252),
+                                ),
+                                const SizedBox(width: 8),
+                                const Text(
+                                  'Relationship & Connection',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const Spacer(),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _getConnectionBadgeColor(connectionLevel)
+                                        .withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(100),
+                                    border: Border.all(
+                                      color: _getConnectionBadgeColor(connectionLevel)
+                                          .withValues(alpha: 0.4),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    connectionLevel,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: _getConnectionBadgeColor(connectionLevel),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 18),
+                            _MetricProgressBar(
+                              label: 'Trust',
+                              value: trust,
+                              accentColor: const Color(0xFF4CAF50),
+                            ),
+                            const SizedBox(height: 12),
+                            _MetricProgressBar(
+                              label: 'Familiarity',
+                              value: familiarity,
+                              accentColor: const Color(0xFF2196F3),
+                            ),
+                            const SizedBox(height: 12),
+                            _MetricProgressBar(
+                              label: 'Affection',
+                              value: affection,
+                              accentColor: const Color(0xFFE91E63),
+                            ),
+                            const SizedBox(height: 12),
+                            _MetricProgressBar(
+                              label: 'Respect',
+                              value: respect,
+                              accentColor: const Color(0xFFFFB300),
+                            ),
+                            const SizedBox(height: 12),
+                            _MetricProgressBar(
+                              label: 'Tension',
+                              value: tension,
+                              accentColor: tension > 30
+                                  ? const Color(0xFFFF5722)
+                                  : Colors.white38,
+                            ),
+                            if (milestones.isNotEmpty) ...[
+                              const SizedBox(height: 16),
+                              const Divider(color: Colors.white10),
+                              const SizedBox(height: 10),
+                              const Text(
+                                'Milestones',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.white38,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: milestones
+                                    .map(
+                                      (m) => Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(alpha: 0.05),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          m,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.white70,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+
+                  const SizedBox(height: 32),
 
                   // Personality
                   const Text(
@@ -128,14 +529,14 @@ class CharacterPreviewPage extends StatelessWidget {
                   Wrap(
                     spacing: 10,
                     runSpacing: 10,
-                    children: character.personality.traits
+                    children: _character.personality.traits
                         .map(
                           (trait) => _Tag(label: trait),
                         )
                         .toList(),
                   ),
 
-                  const SizedBox(height: 34),
+                  const SizedBox(height: 32),
 
                   // Voice + languages
                   Row(
@@ -149,7 +550,7 @@ class CharacterPreviewPage extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                character.voice.tone,
+                                _character.voice.tone,
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
@@ -157,7 +558,7 @@ class CharacterPreviewPage extends StatelessWidget {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                character.voice.description,
+                                _character.voice.description,
                                 style: const TextStyle(
                                   fontSize: 14,
                                   height: 1.5,
@@ -176,7 +577,7 @@ class CharacterPreviewPage extends StatelessWidget {
                           child: Wrap(
                             spacing: 8,
                             runSpacing: 8,
-                            children: character.languages
+                            children: _character.languages
                                 .map(
                                   (language) => _Tag(
                                     label: language,
@@ -190,33 +591,33 @@ class CharacterPreviewPage extends StatelessWidget {
                     ],
                   ),
 
-                  const Spacer(),
+                  const SizedBox(height: 48),
 
                   // CTA
                   SizedBox(
                     width: double.infinity,
                     height: 60,
                     child: ElevatedButton.icon(
-                        onPressed: () async {
-                          try {
-                            await CharacterApi().saveCharacter(character);
-                          } catch (e) {
-                            debugPrint('Character save error: $e');
-                          }
+                      onPressed: () async {
+                        try {
+                          await CharacterApi().saveCharacter(_character);
+                        } catch (e) {
+                          debugPrint('Character save error: $e');
+                        }
 
-                          if (!context.mounted) return;
+                        if (!context.mounted) return;
 
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => KinCallPage(
-                                character: character,
-                              ),
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => KinCallPage(
+                              character: _character,
                             ),
-                          );
-                        },
+                          ),
+                        );
+                      },
                       icon: const Icon(Icons.call_rounded),
                       label: Text(
-                        'Talk to ${character.name}',
+                        'Talk to ${_character.name}',
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
@@ -237,6 +638,140 @@ class CharacterPreviewPage extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Color _getConnectionBadgeColor(String level) {
+    switch (level) {
+      case 'Tense / Strained':
+        return const Color(0xFFFF5722);
+      case 'Close Connection':
+        return const Color(0xFF4CAF50);
+      case 'Comfortable':
+        return const Color(0xFF00BCD4);
+      case 'Getting Familiar':
+        return const Color(0xFF9C27B0);
+      case 'New Acquaintance':
+      default:
+        return Colors.white60;
+    }
+  }
+}
+
+class _MetricProgressBar extends StatelessWidget {
+  final String label;
+  final int value;
+  final Color accentColor;
+
+  const _MetricProgressBar({
+    required this.label,
+    required this.value,
+    required this.accentColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final clampedValue = (value.clamp(0, 100) / 100.0);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 13,
+                color: Colors.white70,
+              ),
+            ),
+            Text(
+              '$value / 100',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: accentColor,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: LinearProgressIndicator(
+            value: clampedValue,
+            minHeight: 6,
+            backgroundColor: Colors.white.withValues(alpha: 0.08),
+            valueColor: AlwaysStoppedAnimation<Color>(accentColor),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _EditTextField extends StatelessWidget {
+  final String label;
+  final TextEditingController controller;
+  final String hintText;
+  final int maxLines;
+
+  const _EditTextField({
+    required this.label,
+    required this.controller,
+    required this.hintText,
+    this.maxLines = 1,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: Colors.white60,
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: controller,
+          maxLines: maxLines,
+          style: const TextStyle(fontSize: 14, color: Colors.white),
+          decoration: InputDecoration(
+            hintText: hintText,
+            hintStyle: const TextStyle(color: Colors.white24, fontSize: 13),
+            filled: true,
+            fillColor: const Color(0xFF1E1E22),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(
+                color: Colors.white.withValues(alpha: 0.08),
+              ),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(
+                color: Colors.white.withValues(alpha: 0.08),
+              ),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(
+                color: Colors.white38,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

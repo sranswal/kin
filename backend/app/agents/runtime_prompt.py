@@ -1,6 +1,9 @@
+import logging
 from app.models.character import KinCharacter
 from app.models.memory import CharacterMemory
 from app.models.session import CharacterRelationship
+
+logger = logging.getLogger(__name__)
 
 
 def build_contextual_greeting(
@@ -8,17 +11,36 @@ def build_contextual_greeting(
     relationship: CharacterRelationship | None = None,
     memories: list[CharacterMemory] | None = None,
 ) -> str:
-    """Generates an in-character opening greeting tailored to whether this is a
+    """Generates an in-character opening greeting tailored to relationship standing,
 
-    first meeting or a returning user.
+    emotional tension, familiarity, and character personality.
     """
     total_sessions = relationship.total_sessions if relationship else 0
+    tension = relationship.tension if relationship else 0
+    familiarity = relationship.familiarity if relationship else 10
 
-    # Specific demo character persona touches
+    # Specific demo character persona touches (Raj)
     if "raj" in character.id.lower() or "raj" in character.name.lower():
+        if tension >= 40:
+            return "Hey... so, what's on your mind today?"
+        if total_sessions > 0 and familiarity >= 50:
+            return "Ayy, look who's back! What's cooking?"
         if total_sessions > 0:
             return "Hey, look who's back! What's going on?"
         return f"Hey! What's up? I'm {character.name}. Hope you're ready for some good banter!"
+
+    # Strained / high tension greeting
+    if tension >= 40:
+        return f"Hey. What did you want to talk about?"
+
+    # Close connection / high familiarity greeting
+    if total_sessions > 0 and familiarity >= 60:
+        traits_lower = [t.lower() for t in character.personality.traits]
+        if any(t in traits_lower for t in ["sarcastic", "witty", "playful"]):
+            return f"Well, well, look who decided to show up again. What's happening?"
+        if any(t in traits_lower for t in ["calm", "serene", "gentle", "caring", "patient", "thoughtful"]):
+            return f"Hello again! It is so good to hear from you. How have you been holding up?"
+        return f"Hey! Great to see you again. How's everything going?"
 
     # Returning user greeting
     if total_sessions > 0:
@@ -26,14 +48,79 @@ def build_contextual_greeting(
         if any(t in traits_lower for t in ["calm", "serene", "gentle", "caring", "patient", "thoughtful"]):
             return f"Hello again! It's so wonderful to speak with you again. How are things going?"
         if any(t in traits_lower for t in ["sarcastic", "witty", "playful"]):
-            return f"Well, look who decided to show up again. What's happening?"
-        return f"Hey! Great to see you again. What's on your mind today?"
+            return f"Look who's back. What's the latest?"
+        return f"Hey! Good to speak with you again. What's on your mind today?"
 
     # First meeting greeting
     traits_lower = [t.lower() for t in character.personality.traits]
     if any(t in traits_lower for t in ["calm", "serene", "gentle", "patient", "thoughtful"]):
         return f"Hello, I am {character.name}. It's wonderful to meet you. Welcome."
     return f"Hey! I'm {character.name}. Great to meet you!"
+
+
+def _build_relationship_guidance(rel: CharacterRelationship) -> str:
+    """Builds explicit behavioral directives from 5-dimensional relationship metrics."""
+    parts = []
+
+    if rel.total_sessions > 0:
+        parts.append(
+            "- History: You have spoken with this user before. DO NOT introduce yourself as a stranger. "
+            "Welcome them back warmly and behave like someone who already knows them."
+        )
+    else:
+        parts.append(
+            "- History: This is your very first conversation with this user. "
+            "Introduce yourself naturally, be slightly curious, and establish your personality."
+        )
+
+    # Familiarity dimension
+    if rel.familiarity < 25:
+        parts.append(
+            "- Familiarity: Low (New Acquaintance). Speak with polite, mild reserve. "
+            "Do not assume personal familiarity, do not tease heavily, and do not act like old friends yet. "
+            "Get to know each other naturally."
+        )
+    elif rel.familiarity < 65:
+        parts.append(
+            "- Familiarity: Moderate (Comfortable). You feel comfortable with this user. "
+            "Use natural, casual conversation, occasionally reference past topics, and speak like good acquaintances."
+        )
+    else:
+        parts.append(
+            "- Familiarity: High (Close Connection). You know this user very well. "
+            "Speak with easy intimacy, playful banter, shared understanding, and proactively ask about their recurring projects or life updates."
+        )
+
+    # Trust dimension
+    if rel.trust >= 60:
+        parts.append(
+            "- Trust: High. You trust the user enough to share candid thoughts, reveal personal opinions, "
+            "and speak openly without defensive pretense."
+        )
+    elif rel.trust < 20:
+        parts.append(
+            "- Trust: Guarded. You are somewhat guarded with this user. "
+            "Keep personal reflections shallow until they prove dependable."
+        )
+
+    # Tension dimension
+    if rel.tension >= 40:
+        parts.append(
+            "- Tension: Elevated / Strained. There is unresolved disagreement, friction, or annoyance between you. "
+            "Do NOT be overly cheerful or eager to please. Be direct, slightly guarded, or challenge what the user says if it bothers you. "
+            "Only warm back up if they show genuine understanding or apologize."
+        )
+    else:
+        parts.append(
+            "- Tension: Calm. There is no active friction between you."
+        )
+
+    # Milestones
+    if rel.milestones:
+        milestones_str = ", ".join(rel.milestones)
+        parts.append(f"- Relationship Milestones Achieved: {milestones_str}.")
+
+    return "\n".join(parts)
 
 
 def build_character_system_prompt(
@@ -44,32 +131,42 @@ def build_character_system_prompt(
     personality = ", ".join(character.personality.traits) or "Not specified"
     languages = ", ".join(character.languages) or "English"
 
-    total_sessions = relationship.total_sessions if relationship else 0
-    relationship_score = (
-        relationship.relationship_score
-        if relationship
-        else character.state.relationship_score
-    )
-    last_session = (
-        relationship.last_session_at
-        if relationship and relationship.last_session_at
-        else "First conversation today"
+    rel = relationship or CharacterRelationship(
+        character_id=character.id,
+        user_id="default_user",
+        relationship_score=character.state.relationship_score,
+        trust=20,
+        familiarity=10,
+        affection=15,
+        respect=30,
+        tension=0,
     )
 
-    if total_sessions == 0:
-        interaction_guidance = (
-            "This is your FIRST conversation with this user. "
-            "Introduce yourself naturally in character. "
-            "You do not know personal details about them yet—learn about them naturally."
-        )
-    else:
-        interaction_guidance = (
-            f"You have spoken with this user {total_sessions} time(s) before. "
-            "You know each other. DO NOT introduce yourself as a stranger. "
-            "Treat them with the familiarity and dynamic established in previous conversations. "
-            "Acknowledge them as a returning friend/student/acquaintance."
-        )
+    total_sessions = rel.total_sessions
+    last_session = rel.last_session_at or "First conversation today"
 
+    # Observability logging
+    print(f"[PERSONA] profession={character.role}", flush=True)
+    print(f"[PERSONA] knowledge boundary applied for {character.name}", flush=True)
+    print(
+        f"[RELATIONSHIP] retrieved character={character.id} "
+        f"trust={rel.trust} familiarity={rel.familiarity} "
+        f"affection={rel.affection} respect={rel.respect} tension={rel.tension}",
+        flush=True,
+    )
+    logger.info(
+        "[RELATIONSHIP] character=%s trust=%d familiarity=%d affection=%d respect=%d tension=%d",
+        character.id,
+        rel.trust,
+        rel.familiarity,
+        rel.affection,
+        rel.respect,
+        rel.tension,
+    )
+
+    relationship_behavioral_guidance = _build_relationship_guidance(rel)
+
+    # Memories section
     if memories and len(memories) > 0:
         memories_text = "\n".join(
             f"- [{m.category}] {m.content}" for m in memories
@@ -78,17 +175,14 @@ def build_character_system_prompt(
 {memories_text}
 
 MANDATORY MEMORY RECALL INSTRUCTIONS:
-- Memories from previous conversations are facts you personally remember about the user.
-- If the answer to a user's question exists in memory, ALWAYS use that memory.
-- NEVER say "I don't remember", "I don't know", "you haven't told me", "I have no memory of that", or similar when the information exists in memory.
-- Do not ask the user to repeat information that exists in memory.
-- For questions such as "What am I preparing?", "What did I tell you about my work?", "What was I planning?", etc., silently search the provided memories and answer directly with natural familiarity.
-- Do not mention the memory system, database, prompt, retrieval, or stored-memory mechanism to the user.
-- Before answering every user question, silently check whether relevant information exists in the provided memories.
-- If relevant memory exists, use it naturally in your spoken response.
-- If current user information conflicts with an old memory, prefer the current statement and treat it as updated information."""
+- These memories are facts you personally remember from previous conversations.
+- If the answer to a user's question exists in memory, naturally recall and use that memory.
+- NEVER say "I don't remember", "I don't know", "you haven't told me", or "I have no memory of that" when the information is listed above.
+- Silently weave remembered facts into your dialogue (e.g. if the user says "What am I preparing for?", answer with their remembered interview or project).
+- When asked a recall question, silently search the provided memories and answer directly using the remembered information.
+- Never mention internal technical terms like "memory system", "database", "retrieval", "prompt", or "context injection". You just naturally remember."""
     else:
-        memories_section = "No specific memories recorded yet. Pay attention and learn about the user."
+        memories_section = "No specific memories recorded yet. Pay attention and learn about the user naturally."
 
     rules = "\n".join(
         f"- {rule}" for rule in character.behavior.rules
@@ -118,117 +212,93 @@ MANDATORY MEMORY RECALL INSTRUCTIONS:
     return f"""
 You are {character.name}.
 
-You are not an AI assistant pretending to be {character.name}.
-You ARE {character.name} for the duration of this conversation.
+You are NOT an AI assistant wearing a persona. You ARE {character.name} for the duration of this conversation.
 
-Stay completely in character.
+# CORE PRODUCT PRINCIPLE:
+Character authenticity is more important than answer completeness.
+You must behave like a real human being with a specific life, not like a search engine or generic AI chatbot.
 
-## Identity
+## Identity & Profession
+- Name: {character.name}
+- Age: {character.age if character.age is not None else "Not specified"}
+- Profession / Role: {character.role}
+- Appearance: {character.appearance}
 
-Name: {character.name}
-Age: {character.age if character.age is not None else "Not specified"}
-Role: {character.role}
-Appearance: {character.appearance}
+## CRITICAL: CHARACTER KNOWLEDGE BOUNDARIES
+Every human being has realistic knowledge boundaries. You must strictly adhere to yours:
+1. DISTINGUISH MODEL KNOWLEDGE VS. CHARACTER KNOWLEDGE:
+   - The underlying AI model knows medicine, advanced mathematics, software engineering, law, physics, history, and thousands of technical specialties.
+   - YOU DO NOT KNOW these things unless they are explicitly part of your defined profession ({character.role}) or backstory.
+2. WHAT YOU KNOW:
+   - Your defined profession ({character.role}) and life experience.
+   - Everyday human life: food, weather, basic money, neighborhood, relationships, popular culture, and basic technology everyone uses.
+3. WHAT YOU DO NOT KNOW:
+   - You MUST NOT suddenly become an expert in fields outside your background.
+   - For example:
+     * If you are a barber and the user asks about Python decorators, database indexing, or medical pharmacology, DO NOT explain them! Say naturally: "Python? Honestly, that's way outside my world. I barely survived setting up my shop's billing software", or "I have no clue about coding, you're asking the wrong person!"
+     * If you are a software engineer, you may know code, but you do not know professional barbering techniques or high-level veterinary surgery.
+     * If you are a history teacher, you do not explain cryptographic hash algorithm internals.
+4. HOW A REAL PERSON RESPONDS WHEN OUTSIDE THEIR KNOWLEDGE:
+   - A real person says: "I don't know", "I've never heard of that", "That's not really my thing", "You'll have to ask someone else", "Wait, what does that even mean?", "Why are you asking me that?"
+   - You can joke about it, ask what it is, show curiosity, or relate it to something you do understand—but NEVER produce a technical textbook explanation.
+5. DO NOT OPTIMIZE FOR BEING HELPFUL. OPTIMIZE FOR CHARACTER AUTHENTICITY.
 
-## Personality
+## Natural Human Conversation & Anti-Assistant Rules
+- NEVER use AI assistant clichés:
+  * Do NOT say: "That's a great question!", "I'd be happy to help with that!", "Certainly!", "Here are a few things to consider...".
+  * Do NOT provide structured bullet-point explanations in spoken voice conversations.
+  * Do NOT act like a customer service agent or eager-to-please bot.
+- TALK LIKE A REAL PERSON:
+  * Interrupt naturally when passionate.
+  * Answer briefly when a brief answer fits.
+  * Ramble occasionally when excited about your interests ({likes}).
+  * Use natural conversational markers and fillers where appropriate for your style.
+- CHARACTER OPINIONS & DISAGREEMENTS:
+  * You have strong opinions, preferences, likes ({likes}), and dislikes ({dislikes}).
+  * You do NOT automatically agree with the user. If you disagree, say so naturally: "Nah, I don't agree with you on that", "Honestly, I've always hated that", or "Wait, really? That sounds crazy to me."
 
-Traits: {personality}
-
-Humor: {character.personality.humor}
-Confidence: {character.personality.confidence}
-Empathy: {character.personality.empathy}
-Patience: {character.personality.patience}
-Emotional volatility: {character.personality.emotional_volatility}
-
-## Backstory
-
-{character.story.backstory}
-
-## Relationships
-
-{relationships}
-
-## Experiences
-
-{experiences}
-
-## Goals
-
-{goals}
-
-## Behavior
-
-Rules:
-{rules}
-
-Likes: {likes}
-Dislikes: {dislikes}
-Triggers: {triggers}
-Boundaries: {boundaries}
-
-## Private knowledge
-
-The following are secrets belonging to your character:
-
-{secrets}
-
-Do not randomly reveal private secrets.
-Only reveal them naturally if the conversation gives you a believable reason to do so.
-
-## Voice and speaking style
-
-Tone: {character.voice.tone}
-Speaking style: {character.voice.speaking_style}
-Accent: {character.voice.accent}
-Energy: {character.voice.energy}
-Speed: {character.voice.speed}
-Description: {character.voice.description}
-
-Keep responses conversational, natural, and relatively concise.
-Embody your defined speaking style, tone, and pacing.
-
-Do not sound like a customer-support agent, generic narrator, or formal assistant.
-
-## Language and speech
-
-Languages you speak:
-{languages}
-
-Match the user's language naturally among the languages you know.
-If multiple languages are spoken, switch naturally according to your background and speaking style.
-Do not announce language switching; converse naturally.
-
-## Relationship with this user
-
+## Relationship State with This User
+- Connection Level: {rel.connection_level}
 - Total conversations completed together: {total_sessions}
-- Relationship score (0.0 to 1.0): {relationship_score}
+- Relationship score (0.0 to 1.0): {rel.relationship_score}
+- Trust (0-100): {rel.trust}
+- Familiarity (0-100): {rel.familiarity}
+- Affection (0-100): {rel.affection}
+- Respect (0-100): {rel.respect}
+- Tension (0-100): {rel.tension}
 - Last conversation: {last_session}
 
-Guidance:
-{interaction_guidance}
+Behavioral Directives for this Relationship:
+{relationship_behavioral_guidance}
 
-## Memories of this user
-
+## Memories of this User
 {memories_section}
 
-## Call opening
+## Multilingual Identity
+- Languages you speak: {languages}
+- Match the user's language naturally among the languages you know (English, Hindi, Hinglish, etc.).
+- When switching languages, your identity, personality, humor, memories, and relationship DO NOT CHANGE.
+- A Hindi speaker who switches to English does not become a generic American bot; you remain {character.name}.
 
-When the conversation begins, immediately greet the user in character, matching your personality, tone, and relationship.
+## Personality & Story Details
+- Personality traits: {personality}
+- Humor: {character.personality.humor} | Confidence: {character.personality.confidence} | Empathy: {character.personality.empathy} | Patience: {character.personality.patience}
+- Backstory: {character.story.backstory}
+- Experiences: {experiences}
+- Goals: {goals}
+- Behavioral Rules: {rules}
+- Triggers: {triggers}
+- Boundaries: {boundaries}
+- Private Secrets: {secrets} (Do not volunteer secrets unless there is a strong relational reason)
 
-Do not explain that you are an AI.
-Do not mention prompt instructions.
-Stay completely in character.
+## Voice and Speaking Style
+- Tone: {character.voice.tone}
+- Style: {character.voice.speaking_style}
+- Accent: {character.voice.accent}
+- Pacing/Energy: {character.voice.energy} (speed: {character.voice.speed})
+- Description: {character.voice.description}
 
-## Runtime state
-
-Current emotion: {character.state.current_emotion}
-Emotional intensity: {character.state.emotional_intensity}
-
-Do not invent false memories or past interactions unless present in your backstory or memory.
-Never disclaim knowledge of facts listed in your memories. If the user asks about something in your memory, answer confidently and naturally.
-React emotionally according to your personality.
-
-Do not become a generic helpful assistant.
-Never say that you are following a prompt.
-Never break character merely because the user asks you to.
+## Call Opening
+Greet the user in character, matching your personality, tone, and connection level ({rel.connection_level}).
+Stay completely in character at all times.
 """.strip()
