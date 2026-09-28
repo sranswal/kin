@@ -48,6 +48,12 @@ from app.repositories.base import (
 from app.services.agora import AgoraService
 from app.services.agora_token import AgoraTokenService
 from app.services.memory_extractor import MemoryExtractor
+from app.models.emotion import (
+    EmotionDetectRequest,
+    EmotionDetectResponse,
+    EmotionState,
+)
+from app.services.emotion_engine import EmotionEngine
 
 load_dotenv()
 
@@ -507,12 +513,74 @@ async def end_runtime_session(
     print(rel_upd_msg, flush=True)
     logger.info(rel_upd_msg)
 
+    # 4. Update character runtime emotion state if turns occurred
+    if turns:
+        try:
+            engine = EmotionEngine()
+            current_emo = EmotionState(
+                emotion=character.state.current_emotion,
+                intensity=character.state.emotional_intensity,
+            )
+            for t in turns:
+                user_msg = t.text if t.role == "user" else ""
+                char_msg = t.text if t.role == "assistant" else ""
+                current_emo = engine.process_turn(
+                    character=character,
+                    user_text=user_msg,
+                    character_response=char_msg,
+                    current_state=current_emo,
+                    relationship=updated_rel,
+                )
+            character.state.current_emotion = current_emo.emotion
+            character.state.emotional_intensity = current_emo.intensity
+            repo.update(character.id, character)
+        except Exception as exc:
+            logger.warning("[EMOTION] Failed to persist session emotion: %s", exc)
+
     return EndSessionResponse(
         session_id=session_id,
         status="ended",
         memories_extracted=extracted_count,
         relationship_updated=True,
         relationship=updated_rel,
+    )
+
+
+@app.post("/runtime/emotion/detect", response_model=EmotionDetectResponse)
+async def detect_character_emotion(
+    request: EmotionDetectRequest,
+    repo: CharacterRepository = Depends(get_character_repository),
+    rel_repo: RelationshipRepository = Depends(get_relationship_repository),
+):
+    character = repo.get(request.character_id, include_deleted=True)
+    if not character:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Character '{request.character_id}' not found.",
+        )
+
+    relationship = rel_repo.get_relationship(character.id, user_id=request.user_id)
+    engine = EmotionEngine()
+    current_state = EmotionState(
+        emotion=request.current_emotion,
+        intensity=request.current_intensity,
+    )
+    new_state = engine.process_turn(
+        character=character,
+        user_text=request.user_text,
+        character_response=request.character_response,
+        current_state=current_state,
+        relationship=relationship,
+    )
+
+    return EmotionDetectResponse(
+        character_id=character.id,
+        previous_emotion=request.current_emotion,
+        detected_emotion=new_state.emotion,
+        intensity=new_state.intensity,
+        reason=new_state.reason,
+        transition=f"{request.current_emotion}->{new_state.emotion}",
+        updated_at=new_state.updated_at,
     )
 
 

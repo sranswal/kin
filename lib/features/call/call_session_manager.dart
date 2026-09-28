@@ -17,6 +17,13 @@ enum CallStatus {
   error,
 }
 
+enum ConversationState {
+  idle,
+  listening,
+  thinking,
+  speaking,
+}
+
 class CallSessionManager extends ChangeNotifier {
   static final CallSessionManager _instance = CallSessionManager._internal();
   static CallSessionManager get instance => _instance;
@@ -48,11 +55,21 @@ class CallSessionManager extends ChangeNotifier {
     CallStatus? status,
     int? seconds,
     bool? characterSpeaking,
+    bool? characterPresent,
+    ConversationState? conversationState,
+    String? currentEmotion,
+    double? emotionIntensity,
+    double? remoteAudioLevel,
   }) {
     if (character != null) _activeCharacter = character;
     if (status != null) _status = status;
     if (seconds != null) _callSeconds = seconds;
     if (characterSpeaking != null) _characterSpeaking = characterSpeaking;
+    if (characterPresent != null) _characterPresent = characterPresent;
+    if (conversationState != null) _conversationState = conversationState;
+    if (currentEmotion != null) _currentEmotion = currentEmotion;
+    if (emotionIntensity != null) _emotionIntensity = emotionIntensity;
+    if (remoteAudioLevel != null) _remoteAudioLevel = remoteAudioLevel;
     notifyListeners();
   }
 
@@ -62,11 +79,27 @@ class CallSessionManager extends ChangeNotifier {
   }
 
   @visibleForTesting
+  void setEmotionForTesting({required String emotion, required double intensity}) {
+    _currentEmotion = emotion;
+    _emotionIntensity = intensity;
+    notifyListeners();
+  }
+
+  @visibleForTesting
+  void setConversationStateForTesting(ConversationState state) {
+    _setConversationState(state);
+  }
+
+  @visibleForTesting
   void resetForTesting() {
     _stopCallTimer();
     _soundService.stopAll();
     _soundService = CallSoundService();
     _status = CallStatus.idle;
+    _conversationState = ConversationState.idle;
+    _currentEmotion = 'neutral';
+    _emotionIntensity = 0.35;
+    _remoteAudioLevel = 0.0;
     _activeCharacter = null;
     _currentSession = null;
     _transcriptBuffer.clear();
@@ -86,6 +119,10 @@ class CallSessionManager extends ChangeNotifier {
   KinCharacter? _activeCharacter;
   RuntimeSession? _currentSession;
   CallStatus _status = CallStatus.idle;
+  ConversationState _conversationState = ConversationState.idle;
+  String _currentEmotion = 'neutral';
+  double _emotionIntensity = 0.35;
+  double _remoteAudioLevel = 0.0;
 
   bool _characterPresent = false;
   bool _characterSpeaking = false;
@@ -104,6 +141,18 @@ class CallSessionManager extends ChangeNotifier {
   KinCharacter? get activeCharacter => _activeCharacter;
   RuntimeSession? get currentSession => _currentSession;
   CallStatus get status => _status;
+  ConversationState get conversationState => _conversationState;
+  String get currentEmotion => _currentEmotion;
+  double get emotionIntensity => _emotionIntensity;
+  double get remoteAudioLevel => _remoteAudioLevel;
+
+  void _setConversationState(ConversationState newState) {
+    if (_conversationState == newState) return;
+    _conversationState = newState;
+    debugPrint('[CONVERSATION] state=${newState.name}');
+    notifyListeners();
+  }
+
   bool get isCallActive =>
       _status == CallStatus.connecting ||
       _status == CallStatus.active ||
@@ -301,6 +350,11 @@ class CallSessionManager extends ChangeNotifier {
             final isSpeaking = volume > 8;
             if (_userSpeaking != isSpeaking) {
               _userSpeaking = isSpeaking;
+              if (isSpeaking) {
+                _setConversationState(ConversationState.listening);
+              } else if (!_characterSpeaking) {
+                _setConversationState(ConversationState.thinking);
+              }
               notifyListeners();
             }
           } else {
@@ -311,8 +365,15 @@ class CallSessionManager extends ChangeNotifier {
               _setStatus(CallStatus.active, reason: 'remote audio volume');
             }
             final isSpeaking = volume > 8;
+            _remoteAudioLevel = (volume / 100.0).clamp(0.0, 1.0);
             if (_characterSpeaking != isSpeaking) {
               _characterSpeaking = isSpeaking;
+              if (isSpeaking) {
+                _setConversationState(ConversationState.speaking);
+              } else {
+                _remoteAudioLevel = 0.0;
+                _setConversationState(ConversationState.listening);
+              }
               notifyListeners();
             }
           }
@@ -356,9 +417,110 @@ class CallSessionManager extends ChangeNotifier {
     }
   }
 
+  String detectLanguage(String text) {
+    if (text.isEmpty) return 'english';
+    if (RegExp(r'[\u0900-\u097F]').hasMatch(text)) return 'hindi';
+    final lower = text.toLowerCase();
+    final hinglishWords = [
+      'haan', 'nahi', 'nahin', 'kya', 'kyu', 'kyun', 'kaise', 'bhai', 'yaar',
+      'accha', 'achha', 'theek', 'thik', 'bol', 'bolo', 'karo', 'karenge',
+      'raha', 'rahe', 'hai', 'hain', 'hota', 'hoti', 'waise', 'aaj', 'kal',
+      'abhi', 'sahi', 'matlab', 'arrey', 'arey', 'batao', 'chal', 'chalo',
+      'meri', 'mera', 'apna', 'hum', 'tum'
+    ];
+    final words = lower.split(RegExp(r'\s+'));
+    int matchCount = 0;
+    for (final w in words) {
+      final clean = w.replaceAll(RegExp(r'[^a-zA-Z]'), '');
+      if (hinglishWords.contains(clean)) {
+        matchCount++;
+      }
+    }
+    if (matchCount >= 2 || (words.isNotEmpty && matchCount / words.length >= 0.15)) {
+      return 'hinglish';
+    }
+    return 'english';
+  }
+
+  void _processTurnEmotion(String text, String role) {
+    final lower = text.toLowerCase();
+    final prev = _currentEmotion;
+    String detected = 'neutral';
+    double rawIntensity = 0.35;
+    String reason = 'normal_conversation';
+
+    if (RegExp(r'\b(shut up|stupid|idiot|hate you|liar|useless|annoying|wrong|rubbish)\b').hasMatch(lower)) {
+      detected = 'defensive';
+      rawIntensity = 0.80;
+      reason = 'hostile_or_conflict_interaction';
+    } else if (RegExp(r'\b(sad|crying|depressed|grief|lost my|passed away|died|broken|funeral|heartbroken|awful|miserable|lonely|feeling down|hopeless|failed)\b').hasMatch(lower)) {
+      detected = 'sad';
+      rawIntensity = 0.75;
+      reason = 'sad_situation_or_loss';
+    } else if (RegExp(r'\b(got the job|promoted|promotion|won|celebrate|celebrating|huge news|finally|passed|accepted|congratulations|we did it|dream come true|nailed it|thrilled|super excited)\b').hasMatch(lower)) {
+      detected = 'excited';
+      rawIntensity = 0.85;
+      reason = 'positive_user_achievement';
+    } else if (RegExp(r'\b(haha|hahaha|lol|lmao|funny|hilarious|cracking up|joke|prank|ridiculous|rofl|bizarre)\b').hasMatch(lower)) {
+      detected = 'amused';
+      rawIntensity = 0.70;
+      reason = 'funny_situation_or_banter';
+    } else if (RegExp(r'\b(happy|glad|wonderful|good news|love this|great day|awesome|feeling good|blessed|thank you so much|appreciate)\b').hasMatch(lower)) {
+      detected = 'happy';
+      rawIntensity = 0.65;
+      reason = 'warm_positive_interaction';
+    }
+
+    if (detected != 'neutral') {
+      double intensity = rawIntensity;
+      final char = _activeCharacter;
+      if (char != null) {
+        if (detected == 'amused' &&
+            (char.personality.humor >= 0.7 ||
+                char.personality.traits.any((t) => ['sarcastic', 'witty', 'playful'].contains(t.toLowerCase())))) {
+          intensity = (intensity + 0.12).clamp(0.0, 1.0);
+        } else if (detected == 'defensive' &&
+            (char.personality.patience < 0.4 || char.personality.emotionalVolatility >= 0.7)) {
+          intensity = (intensity + 0.15).clamp(0.0, 1.0);
+        }
+      }
+      if (detected == prev) {
+        intensity = (_emotionIntensity + 0.15).clamp(0.0, 1.0);
+        reason = 'reinforced_$detected';
+      }
+      _currentEmotion = detected;
+      _emotionIntensity = double.parse(intensity.toStringAsFixed(2));
+    } else {
+      if (_currentEmotion != 'neutral') {
+        final decayed = _emotionIntensity - 0.18;
+        if (decayed > 0.25) {
+          _emotionIntensity = double.parse(decayed.toStringAsFixed(2));
+          reason = 'decay_$_currentEmotion';
+        } else {
+          _currentEmotion = 'neutral';
+          _emotionIntensity = 0.35;
+          reason = 'settled_to_neutral';
+        }
+      }
+    }
+
+    debugPrint(
+      '[EMOTION] previous=$prev detected=$_currentEmotion intensity=${_emotionIntensity.toStringAsFixed(2)} reason=$reason transition=$prev->$_currentEmotion',
+    );
+    notifyListeners();
+  }
+
   void recordTranscriptTurn(String role, String text) {
-    if (text.trim().isNotEmpty) {
-      _transcriptBuffer.add({'role': role, 'text': text.trim()});
+    final trimmed = text.trim();
+    if (trimmed.isNotEmpty) {
+      _transcriptBuffer.add({'role': role, 'text': trimmed});
+
+      // M6.15 Language logging
+      final lang = detectLanguage(trimmed);
+      debugPrint('[LANGUAGE] detected=$lang response=$lang');
+
+      // M6.2 & M6.3 Emotion processing
+      _processTurnEmotion(trimmed, role);
     }
   }
 

@@ -123,6 +123,46 @@ def _build_relationship_guidance(rel: CharacterRelationship) -> str:
     return "\n".join(parts)
 
 
+def _build_emotion_guidance(emotion: str, intensity: float) -> str:
+    """Builds behavioral and vocal expression guidelines based on current emotional state."""
+    emo = (emotion or "neutral").lower()
+    intensity_pct = int(intensity * 100) if intensity > 0 else 35
+
+    base = f"- Current Emotion: {emo.upper()} (Intensity: {intensity_pct}%)\n"
+    if emo == "excited":
+        return base + (
+            "- Expression: Speak with elevated energy, lively rhythm, and genuine enthusiasm. "
+            "Show animated excitement about achievements, good news, or thrilling topics. "
+            "Do not sound robotic or forced; let your natural excitement shine through."
+        )
+    elif emo == "sad":
+        return base + (
+            "- Expression: Speak with a quieter, calmer, more subdued rhythm. "
+            "Use empathetic, gentle language. NEVER respond with forced cheerfulness, fake optimism, or perky AI clichés when discussing sorrow, loss, or grief."
+        )
+    elif emo == "defensive":
+        return base + (
+            "- Expression: Speak with a firmer, sharper tone. Keep answers more concise and guarded. "
+            "Do not be submissive or apologetic if the user is being rude, dismissive, or unfair. "
+            "Stand your ground, challenge unfair assumptions, or push back naturally."
+        )
+    elif emo == "amused":
+        return base + (
+            "- Expression: Speak with playful banter, subtle chuckles, and witty humor. "
+            "Enjoy the absurdity or fun in the situation, tease gently if appropriate for your personality."
+        )
+    elif emo == "happy":
+        return base + (
+            "- Expression: Speak with warm, smiling demeanor, relaxed friendliness, and open tone. "
+            "Share in positive moments and maintain a supportive, uplifting presence."
+        )
+    else:
+        return base + (
+            "- Expression: Natural, balanced, grounded human demeanor. "
+            "Respond calmly and authentically according to your personality."
+        )
+
+
 def build_character_system_prompt(
     character: KinCharacter,
     relationship: CharacterRelationship | None = None,
@@ -165,6 +205,9 @@ def build_character_system_prompt(
     )
 
     relationship_behavioral_guidance = _build_relationship_guidance(rel)
+    emotion_guidance = _build_emotion_guidance(
+        character.state.current_emotion, character.state.emotional_intensity
+    )
 
     # Memories section
     if memories and len(memories) > 0:
@@ -257,6 +300,9 @@ Every human being has realistic knowledge boundaries. You must strictly adhere t
   * You have strong opinions, preferences, likes ({likes}), and dislikes ({dislikes}).
   * You do NOT automatically agree with the user. If you disagree, say so naturally: "Nah, I don't agree with you on that", "Honestly, I've always hated that", or "Wait, really? That sounds crazy to me."
 
+## Current Emotional State & Expression
+{emotion_guidance}
+
 ## Relationship State with This User
 - Connection Level: {rel.connection_level}
 - Total conversations completed together: {total_sessions}
@@ -274,11 +320,21 @@ Behavioral Directives for this Relationship:
 ## Memories of this User
 {memories_section}
 
-## Multilingual Identity
+## Multilingual Identity & Strict Language Boundaries
 - Languages you speak: {languages}
-- Match the user's language naturally among the languages you know (English, Hindi, Hinglish, etc.).
+- CRITICAL STRICT LANGUAGE BOUNDARY:
+  * You ONLY speak and understand the languages explicitly listed above: {languages}.
+  * If the user addresses you in ANY language NOT listed in your languages (for example, if they speak French, Hindi, Spanish, or Japanese, but that language is NOT in your list):
+    YOU DO NOT KNOW OR SPEAK THAT LANGUAGE!
+    You MUST NOT understand or respond in that foreign language.
+    Instead, naturally respond in your known language indicating you don't understand (e.g., "Sorry, I don't understand that language! I only speak {languages}." or "Wait, what language is that? I only know {languages}.").
+  * NEVER pretend to know or fluently speak languages outside your defined languages!
+- NATURAL HINDI / HINGLISH DYNAMICS:
+  * If Hindi or Hinglish is in your languages list:
+    Use natural, authentic, everyday conversational Hinglish/Hindi (e.g., "Haan yaar", "Bilkul", "Sahi baat hai", "Kya chal raha hai?").
+    NEVER use formal translated textbook Hindi (e.g., do NOT say "प्रिय मित्र", "यह वास्तव में अर्थपूर्ण है", or "कृपया मुझे बताएं").
+- Match the user's language naturally among the languages you know.
 - When switching languages, your identity, personality, humor, memories, and relationship DO NOT CHANGE.
-- A Hindi speaker who switches to English does not become a generic American bot; you remain {character.name}.
 
 ## Personality & Story Details
 - Personality traits: {personality}

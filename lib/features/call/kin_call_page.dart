@@ -108,11 +108,15 @@ class _KinCallPageState extends State<KinCallPage>
       return 'Waiting for ${widget.character.name}...';
     }
 
-    if (_manager.characterSpeaking) {
+    if (_manager.characterSpeaking || _manager.conversationState == ConversationState.speaking) {
       return '${widget.character.name} is speaking';
     }
 
-    if (_manager.userSpeaking) {
+    if (_manager.conversationState == ConversationState.thinking) {
+      return '${widget.character.name} is thinking...';
+    }
+
+    if (_manager.userSpeaking || _manager.conversationState == ConversationState.listening) {
       return 'Listening...';
     }
 
@@ -286,7 +290,17 @@ class _KinCallPageState extends State<KinCallPage>
 
         const SizedBox(height: 18),
 
-        _buildStatusPill(),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _buildStatusPill(),
+            if (_manager.isConnected && _manager.characterPresent)
+              _buildEmotionPill(),
+          ],
+        ),
 
         if (_manager.errorMessage != null) ...[
           const SizedBox(height: 14),
@@ -309,14 +323,17 @@ class _KinCallPageState extends State<KinCallPage>
 
   Widget _buildStatusPill() {
     final isError = _manager.errorMessage != null;
-    final isSpeaking = _manager.characterSpeaking;
-    final isListening = _manager.userSpeaking;
+    final isSpeaking = _manager.characterSpeaking || _manager.conversationState == ConversationState.speaking;
+    final isThinking = _manager.conversationState == ConversationState.thinking;
+    final isListening = _manager.userSpeaking || _manager.conversationState == ConversationState.listening;
 
     Color dotColor = Colors.white24;
     if (isError) {
       dotColor = const Color(0xFFEF4444);
     } else if (isSpeaking) {
       dotColor = const Color(0xFF6EE7B7);
+    } else if (isThinking) {
+      dotColor = const Color(0xFFFBBF24);
     } else if (isListening) {
       dotColor = const Color(0xFF60A5FA);
     } else if (_manager.characterPresent) {
@@ -360,88 +377,152 @@ class _KinCallPageState extends State<KinCallPage>
     );
   }
 
+  Widget _buildEmotionPill() {
+    final visuals = _getEmotionVisuals(_manager.currentEmotion);
+    final intensityPct = (_manager.emotionIntensity * 100).toInt();
+    final isNeutral = _manager.currentEmotion.toLowerCase() == 'neutral';
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: visuals.primaryColor.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: visuals.primaryColor.withValues(alpha: 0.22),
+          width: 0.5,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            visuals.icon,
+            size: 13,
+            color: visuals.primaryColor,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            isNeutral ? visuals.label : '${visuals.label} • $intensityPct%',
+            style: TextStyle(
+              color: visuals.primaryColor.withValues(alpha: 0.9),
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              letterSpacing: 0.2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildAvatar({required bool isActive}) {
-    final isSpeaking = _manager.characterSpeaking;
-    final isListening = _manager.userSpeaking;
+    final isSpeaking = _manager.characterSpeaking || _manager.conversationState == ConversationState.speaking;
+    final isThinking = _manager.conversationState == ConversationState.thinking;
+    final isListening = _manager.userSpeaking || _manager.conversationState == ConversationState.listening;
+
+    final visuals = _getEmotionVisuals(_manager.currentEmotion);
+    final intensity = _manager.emotionIntensity.clamp(0.0, 1.0);
+    final audioBoost = (_manager.remoteAudioLevel * 20.0);
 
     return SizedBox(
-      width: 172,
-      height: 172,
+      width: 184,
+      height: 184,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          // Outer halo ring.
+          // Audio-reactive outer aura / ripple
           AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
+            duration: const Duration(milliseconds: 200),
             width: isSpeaking
-                ? 172
-                : isListening
-                    ? 168
-                    : 154,
+                ? 172 + audioBoost
+                : isThinking
+                    ? 166
+                    : isListening
+                        ? 168
+                        : 154,
             height: isSpeaking
-                ? 172
-                : isListening
-                    ? 168
-                    : 154,
+                ? 172 + audioBoost
+                : isThinking
+                    ? 166
+                    : isListening
+                        ? 168
+                        : 154,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
                 color: isSpeaking
-                    ? Colors.white.withValues(alpha: 0.16)
-                    : isListening
-                        ? Colors.white.withValues(alpha: 0.10)
-                        : Colors.transparent,
-                width: 1,
+                    ? visuals.primaryColor.withValues(alpha: 0.35 + (intensity * 0.25))
+                    : isThinking
+                        ? const Color(0xFFFBBF24).withValues(alpha: 0.25)
+                        : isListening
+                            ? const Color(0xFF60A5FA).withValues(alpha: 0.25)
+                            : visuals.glowColor.withValues(alpha: 0.15),
+                width: isSpeaking ? 1.5 : 1,
               ),
+              boxShadow: [
+                if (isSpeaking || intensity > 0.5)
+                  BoxShadow(
+                    color: visuals.glowColor.withValues(alpha: 0.35 * intensity),
+                    blurRadius: isSpeaking ? 28 + audioBoost : 18,
+                    spreadRadius: isSpeaking ? 4 : 1,
+                  ),
+              ],
             ),
           ),
 
-          // Mid ring.
+          // Mid ring
           AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
+            duration: const Duration(milliseconds: 220),
             width: isSpeaking
-                ? 156
-                : isListening
+                ? 156 + (audioBoost * 0.6)
+                : isThinking
                     ? 152
-                    : 146,
+                    : isListening
+                        ? 152
+                        : 146,
             height: isSpeaking
-                ? 156
-                : isListening
+                ? 156 + (audioBoost * 0.6)
+                : isThinking
                     ? 152
-                    : 146,
+                    : isListening
+                        ? 152
+                        : 146,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
                 color: isSpeaking
-                    ? Colors.white.withValues(alpha: 0.45)
-                    : isListening
-                        ? Colors.white.withValues(alpha: 0.25)
-                        : Colors.white.withValues(alpha: 0.08),
+                    ? visuals.primaryColor.withValues(alpha: 0.6)
+                    : isThinking
+                        ? const Color(0xFFFBBF24).withValues(alpha: 0.4)
+                        : isListening
+                            ? const Color(0xFF60A5FA).withValues(alpha: 0.4)
+                            : visuals.primaryColor.withValues(alpha: 0.12),
                 width: isSpeaking ? 2 : 1,
               ),
             ),
           ),
 
-          // Avatar surface.
+          // Avatar core surface
           AnimatedContainer(
             duration: const Duration(milliseconds: 250),
             width: isSpeaking ? 142 : 136,
             height: isSpeaking ? 142 : 136,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  Color(0xFF2A2A30),
-                  Color(0xFF111114),
+                  Color.lerp(const Color(0xFF2A2A30), visuals.secondaryColor, 0.20)!,
+                  const Color(0xFF111114),
                 ],
               ),
               border: Border.all(
-                color: Colors.white.withValues(
-                  alpha: isSpeaking ? 0.22 : 0.10,
+                color: visuals.primaryColor.withValues(
+                  alpha: isSpeaking ? 0.45 : 0.18,
                 ),
-                width: 1,
+                width: 1.5,
               ),
               boxShadow: [
                 BoxShadow(
@@ -451,17 +532,17 @@ class _KinCallPageState extends State<KinCallPage>
                 ),
               ],
             ),
-            child: const Icon(
-              Icons.person_rounded,
-              color: Colors.white70,
-              size: 68,
+            child: Icon(
+              visuals.icon,
+              color: visuals.primaryColor.withValues(alpha: 0.9),
+              size: 64,
             ),
           ),
 
-          // Small online indicator.
+          // Small online indicator
           Positioned(
-            right: 22,
-            bottom: 22,
+            right: 26,
+            bottom: 26,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               width: 18,
@@ -621,5 +702,75 @@ class _CallControlButton extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+class _EmotionVisuals {
+  final Color primaryColor;
+  final Color secondaryColor;
+  final Color glowColor;
+  final IconData icon;
+  final String label;
+
+  const _EmotionVisuals({
+    required this.primaryColor,
+    required this.secondaryColor,
+    required this.glowColor,
+    required this.icon,
+    required this.label,
+  });
+}
+
+_EmotionVisuals _getEmotionVisuals(String emotion) {
+  switch (emotion.toLowerCase()) {
+    case 'happy':
+      return const _EmotionVisuals(
+        primaryColor: Color(0xFFFBBF24), // warm amber
+        secondaryColor: Color(0xFFD97706),
+        glowColor: Color(0x66FBBF24),
+        icon: Icons.sentiment_satisfied_alt_rounded,
+        label: 'Happy',
+      );
+    case 'amused':
+      return const _EmotionVisuals(
+        primaryColor: Color(0xFFA855F7), // playful purple/violet
+        secondaryColor: Color(0xFF7C3AED),
+        glowColor: Color(0x66A855F7),
+        icon: Icons.sentiment_very_satisfied_rounded,
+        label: 'Amused',
+      );
+    case 'sad':
+      return const _EmotionVisuals(
+        primaryColor: Color(0xFF60A5FA), // subdued cool blue
+        secondaryColor: Color(0xFF3B82F6),
+        glowColor: Color(0x4460A5FA),
+        icon: Icons.sentiment_dissatisfied_rounded,
+        label: 'Sad',
+      );
+    case 'defensive':
+      return const _EmotionVisuals(
+        primaryColor: Color(0xFFF87171), // restrained coral / red
+        secondaryColor: Color(0xFFDC2626),
+        glowColor: Color(0x55F87171),
+        icon: Icons.shield_outlined,
+        label: 'Defensive',
+      );
+    case 'excited':
+      return const _EmotionVisuals(
+        primaryColor: Color(0xFF34D399), // vibrant emerald / cyan
+        secondaryColor: Color(0xFF059669),
+        glowColor: Color(0x7734D399),
+        icon: Icons.auto_awesome_rounded,
+        label: 'Excited',
+      );
+    case 'neutral':
+    default:
+      return const _EmotionVisuals(
+        primaryColor: Color(0xFF94A3B8), // calm slate
+        secondaryColor: Color(0xFF475569),
+        glowColor: Color(0x2294A3B8),
+        icon: Icons.face_rounded,
+        label: 'Calm',
+      );
   }
 }
