@@ -100,16 +100,60 @@ class MinimizedCallBanner extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 2),
-                            Text(
-                              'In call • ${manager.formattedCallTime}',
-                              style: const TextStyle(
-                                color: Colors.white60,
-                                fontSize: 13,
-                              ),
+                            Row(
+                              children: [
+                                Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: manager.characterSpeaking
+                                        ? Colors.greenAccent
+                                        : Colors.green,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'On call • ${manager.formattedCallTime}',
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
                       ),
+                      // Return action
+                      OutlinedButton.icon(
+                        onPressed: () => manager.restore(context),
+                        icon: const Icon(Icons.arrow_upward_rounded, size: 14),
+                        label: const Text(
+                          'Return',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.25),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       // End call button
                       IconButton(
                         onPressed: () => manager.endCall(),
@@ -119,7 +163,7 @@ class MinimizedCallBanner extends StatelessWidget {
                           padding: const EdgeInsets.all(8),
                           minimumSize: const Size(36, 36),
                         ),
-                        icon: const Icon(Icons.call_end, size: 20),
+                        icon: const Icon(Icons.call_end, size: 18),
                         tooltip: 'End Call',
                       ),
                     ],

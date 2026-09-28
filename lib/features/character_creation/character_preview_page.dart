@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:kin/features/call/kin_call_page.dart';
+import '../call/call_session_manager.dart';
 import '../character/character_api.dart';
 import '../../models/kin_character.dart';
 
@@ -30,6 +30,80 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
     setState(() {
       _relationshipFuture = CharacterApi().getRelationship(_character.id);
     });
+  }
+
+  Future<void> _handleDeleteCharacter() async {
+    final canDelete = await CallSessionManager.instance.checkCanDelete(
+      context,
+      _character,
+    );
+    if (!canDelete || !mounted) return;
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF16161A),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+        title: Text(
+          'Move ${_character.name} to Bin?',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        content: Text(
+          "${_character.name}'s memories, relationship history and character configuration will be kept so the character can be restored.",
+          style: const TextStyle(
+            color: Colors.white70,
+            fontSize: 14,
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: const Text('Move to Bin'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || !mounted) return;
+
+    try {
+      await CharacterApi().deleteCharacter(_character.id);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${_character.name} moved to Bin'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to delete character: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
   }
 
   void _openEditDialog() {
@@ -272,7 +346,12 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                           letterSpacing: 4,
                         ),
                       ),
-                      const Spacer(),
+                      IconButton(
+                        tooltip: 'Move to Bin',
+                        icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54),
+                        onPressed: _handleDeleteCharacter,
+                      ),
+                      const SizedBox(width: 8),
                       TextButton.icon(
                         onPressed: _openEditDialog,
                         icon: const Icon(Icons.tune_rounded, size: 16),
@@ -594,43 +673,58 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                   const SizedBox(height: 48),
 
                   // CTA
-                  SizedBox(
-                    width: double.infinity,
-                    height: 60,
-                    child: ElevatedButton.icon(
-                      onPressed: () async {
-                        try {
-                          await CharacterApi().saveCharacter(_character);
-                        } catch (e) {
-                          debugPrint('Character save error: $e');
-                        }
+                  AnimatedBuilder(
+                    animation: CallSessionManager.instance,
+                    builder: (context, _) {
+                      final isOnCallWithCharacter = CallSessionManager.instance
+                          .isCharacterOnCall(_character.id);
 
-                        if (!context.mounted) return;
+                      return SizedBox(
+                        width: double.infinity,
+                        height: 60,
+                        child: ElevatedButton.icon(
+                          onPressed: () async {
+                            try {
+                              await CharacterApi().saveCharacter(_character);
+                            } catch (e) {
+                              debugPrint('Character save error: $e');
+                            }
 
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => KinCallPage(
-                              character: _character,
+                            if (!context.mounted) return;
+
+                            await CallSessionManager.instance.initiateCall(
+                              context,
+                              _character,
+                            );
+                          },
+                          icon: Icon(
+                            isOnCallWithCharacter
+                                ? Icons.phone_in_talk_rounded
+                                : Icons.call_rounded,
+                          ),
+                          label: Text(
+                            isOnCallWithCharacter
+                                ? 'On call with ${_character.name} • Return'
+                                : 'Talk to ${_character.name}',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
-                        );
-                      },
-                      icon: const Icon(Icons.call_rounded),
-                      label: Text(
-                        'Talk to ${_character.name}',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isOnCallWithCharacter
+                                ? const Color(0xFF2E7D32)
+                                : Colors.white,
+                            foregroundColor: isOnCallWithCharacter
+                                ? Colors.white
+                                : Colors.black,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
                         ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: Colors.black,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                 ],
               ),

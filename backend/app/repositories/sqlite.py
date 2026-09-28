@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 import os
 import sqlite3
@@ -55,11 +57,16 @@ class SQLiteCharacterRepository(CharacterRepository):
                     name TEXT NOT NULL,
                     role TEXT NOT NULL,
                     data TEXT NOT NULL,
+                    deleted_at TIMESTAMP DEFAULT NULL,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
                 """
             )
+            try:
+                conn.execute("ALTER TABLE characters ADD COLUMN deleted_at TIMESTAMP DEFAULT NULL;")
+            except sqlite3.OperationalError:
+                pass
             conn.commit()
 
     def _seed_demo_characters(self) -> None:
@@ -95,22 +102,40 @@ class SQLiteCharacterRepository(CharacterRepository):
                     )
             conn.commit()
 
-
-    def get(self, character_id: str) -> KinCharacter | None:
+    def get(self, character_id: str, include_deleted: bool = False) -> KinCharacter | None:
         with self._get_connection() as conn:
-            cursor = conn.execute(
-                "SELECT data FROM characters WHERE id = ?;",
-                (character_id,),
-            )
+            if include_deleted:
+                cursor = conn.execute(
+                    "SELECT data FROM characters WHERE id = ?;",
+                    (character_id,),
+                )
+            else:
+                cursor = conn.execute(
+                    "SELECT data FROM characters WHERE id = ? AND deleted_at IS NULL;",
+                    (character_id,),
+                )
             row = cursor.fetchone()
             if row is None:
                 return None
             return KinCharacter.model_validate_json(row["data"])
 
-    def list(self) -> list[KinCharacter]:
+    def list(self, include_deleted: bool = False) -> list[KinCharacter]:
+        with self._get_connection() as conn:
+            if include_deleted:
+                cursor = conn.execute(
+                    "SELECT data FROM characters ORDER BY created_at ASC;"
+                )
+            else:
+                cursor = conn.execute(
+                    "SELECT data FROM characters WHERE deleted_at IS NULL ORDER BY created_at ASC;"
+                )
+            rows = cursor.fetchall()
+            return [KinCharacter.model_validate_json(row["data"]) for row in rows]
+
+    def list_deleted(self) -> list[KinCharacter]:
         with self._get_connection() as conn:
             cursor = conn.execute(
-                "SELECT data FROM characters ORDER BY created_at ASC;"
+                "SELECT data FROM characters WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC;"
             )
             rows = cursor.fetchall()
             return [KinCharacter.model_validate_json(row["data"]) for row in rows]
@@ -120,14 +145,15 @@ class SQLiteCharacterRepository(CharacterRepository):
             try:
                 conn.execute(
                     """
-                    INSERT INTO characters (id, name, role, data)
-                    VALUES (?, ?, ?, ?);
+                    INSERT INTO characters (id, name, role, data, deleted_at)
+                    VALUES (?, ?, ?, ?, ?);
                     """,
                     (
                         character.id,
                         character.name,
                         character.role,
                         character.model_dump_json(),
+                        character.deleted_at,
                     ),
                 )
                 conn.commit()
@@ -142,13 +168,14 @@ class SQLiteCharacterRepository(CharacterRepository):
             cursor = conn.execute(
                 """
                 UPDATE characters
-                SET name = ?, role = ?, data = ?, updated_at = CURRENT_TIMESTAMP
+                SET name = ?, role = ?, data = ?, deleted_at = ?, updated_at = CURRENT_TIMESTAMP
                 WHERE id = ?;
                 """,
                 (
                     character.name,
                     character.role,
                     character.model_dump_json(),
+                    character.deleted_at,
                     character.id,
                 ),
             )
@@ -157,14 +184,64 @@ class SQLiteCharacterRepository(CharacterRepository):
                 raise KeyError(f"Character with id '{character.id}' not found.")
             return character
 
-    def delete(self, character_id: str) -> bool:
+    def soft_delete(self, character_id: str) -> bool:
+        now = datetime.now(timezone.utc).isoformat()
         with self._get_connection() as conn:
+            cursor = conn.execute("SELECT data FROM characters WHERE id = ?;", (character_id,))
+            row = cursor.fetchone()
+            if not row:
+                return False
+            char = KinCharacter.model_validate_json(row["data"])
+            char.deleted_at = now
             cursor = conn.execute(
-                "DELETE FROM characters WHERE id = ?;",
-                (character_id,),
+                "UPDATE characters SET deleted_at = ?, data = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?;",
+                (now, char.model_dump_json(), character_id),
             )
             conn.commit()
             return cursor.rowcount > 0
+
+    def delete(self, character_id: str) -> bool:
+        """Alias for soft_delete for backward compatibility."""
+        return self.soft_delete(character_id)
+
+    def restore(self, character_id: str) -> bool:
+        with self._get_connection() as conn:
+            cursor = conn.execute("SELECT data FROM characters WHERE id = ?;", (character_id,))
+            row = cursor.fetchone()
+            if not row:
+                return False
+            char = KinCharacter.model_validate_json(row["data"])
+            char.deleted_at = None
+            cursor = conn.execute(
+                "UPDATE characters SET deleted_at = NULL, data = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?;",
+                (char.model_dump_json(), character_id),
+            )
+            conn.commit()
+            return cursor.rowcount > 0
+
+    def permanent_delete(self, character_id: str) -> bool:
+        with self._get_connection() as conn:
+            conn.execute("DELETE FROM character_memories WHERE character_id = ?;", (character_id,))
+            conn.execute("DELETE FROM character_relationships WHERE character_id = ?;", (character_id,))
+            conn.execute("DELETE FROM conversation_sessions WHERE character_id = ?;", (character_id,))
+            cursor = conn.execute("DELETE FROM characters WHERE id = ?;", (character_id,))
+            conn.commit()
+            return cursor.rowcount > 0
+
+    def empty_bin(self) -> int:
+        with self._get_connection() as conn:
+            cursor = conn.execute("SELECT id FROM characters WHERE deleted_at IS NOT NULL;")
+            rows = cursor.fetchall()
+            ids = [row["id"] for row in rows]
+            if not ids:
+                return 0
+            for char_id in ids:
+                conn.execute("DELETE FROM character_memories WHERE character_id = ?;", (char_id,))
+                conn.execute("DELETE FROM character_relationships WHERE character_id = ?;", (char_id,))
+                conn.execute("DELETE FROM conversation_sessions WHERE character_id = ?;", (char_id,))
+                conn.execute("DELETE FROM characters WHERE id = ?;", (char_id,))
+            conn.commit()
+            return len(ids)
 
 
 class SQLiteMemoryRepository(MemoryRepository):

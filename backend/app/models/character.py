@@ -57,6 +57,7 @@ class KinCharacter(BaseModel):
     voice: VoiceProfile
     languages: list[str] = Field(default_factory=list)
     state: CharacterState = Field(default_factory=CharacterState)
+    deleted_at: str | None = None
 
 
 class CharacterExtractionRequest(BaseModel):

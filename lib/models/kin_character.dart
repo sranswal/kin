@@ -28,6 +28,11 @@ class KinCharacter {
   // Runtime
   final CharacterState state;
 
+  // Soft delete / Bin
+  final String? deletedAt;
+
+  bool get isInBin => deletedAt != null;
+
   const KinCharacter({
     required this.id,
     required this.name,
@@ -41,6 +46,7 @@ class KinCharacter {
     required this.voice,
     required this.languages,
     required this.state,
+    this.deletedAt,
   });
 
   factory KinCharacter.fromJson(Map<String, dynamic> json) {
@@ -73,6 +79,7 @@ class KinCharacter {
       state: CharacterState.fromJson(
         json['state'] as Map<String, dynamic>? ?? {},
       ),
+      deletedAt: json['deleted_at'] as String?,
     );
   }
 
@@ -90,6 +97,7 @@ class KinCharacter {
       'voice': voice.toJson(),
       'languages': languages,
       'state': state.toJson(),
+      if (deletedAt != null) 'deleted_at': deletedAt,
     };
   }
 }

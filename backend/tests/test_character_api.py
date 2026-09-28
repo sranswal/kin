@@ -4,9 +4,9 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
-from app.dependencies import get_character_repository
+from app.dependencies import get_character_repository, get_session_repository
 from app.main import app
-from app.repositories.sqlite import SQLiteCharacterRepository
+from app.repositories.sqlite import SQLiteCharacterRepository, SQLiteSessionRepository
 
 
 @pytest.fixture
@@ -14,8 +14,10 @@ def client_with_temp_repo():
     with tempfile.TemporaryDirectory() as tmp_dir:
         db_path = Path(tmp_dir) / "api_test.db"
         repo = SQLiteCharacterRepository(db_path=db_path)
+        sess_repo = SQLiteSessionRepository(db_path=db_path)
 
         app.dependency_overrides[get_character_repository] = lambda: repo
+        app.dependency_overrides[get_session_repository] = lambda: sess_repo
         with TestClient(app) as client:
             yield client
         app.dependency_overrides.clear()

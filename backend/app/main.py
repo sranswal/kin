@@ -114,12 +114,28 @@ async def create_character(
         ) from exc
 
 
+@app.get("/characters/bin", response_model=list[KinCharacter])
+async def list_characters_in_bin(
+    repo: CharacterRepository = Depends(get_character_repository),
+):
+    return repo.list_deleted()
+
+
+@app.delete("/characters/bin")
+async def empty_character_bin(
+    repo: CharacterRepository = Depends(get_character_repository),
+):
+    count = repo.empty_bin()
+    return {"status": "bin_emptied", "deleted_count": count}
+
+
 @app.get("/characters/{character_id}", response_model=KinCharacter)
 async def get_character(
     character_id: str,
+    include_deleted: bool = False,
     repo: CharacterRepository = Depends(get_character_repository),
 ):
-    character = repo.get(character_id)
+    character = repo.get(character_id, include_deleted=include_deleted)
     if not character:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -148,11 +164,66 @@ async def update_character(
         ) from exc
 
 
+@app.post("/characters/{character_id}/restore", response_model=KinCharacter)
+async def restore_character(
+    character_id: str,
+    repo: CharacterRepository = Depends(get_character_repository),
+):
+    restored = repo.restore(character_id)
+    if not restored:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Character '{character_id}' not found in Bin.",
+        )
+    char = repo.get(character_id)
+    return char
+
+
+@app.delete("/characters/{character_id}/permanent")
+async def permanently_delete_character(
+    character_id: str,
+    repo: CharacterRepository = Depends(get_character_repository),
+):
+    deleted = repo.permanent_delete(character_id)
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Character '{character_id}' not found.",
+        )
+    return {
+        "status": "permanently_deleted",
+        "character_id": character_id,
+    }
+
+
 @app.delete("/characters/{character_id}")
 async def delete_character(
     character_id: str,
     repo: CharacterRepository = Depends(get_character_repository),
+    session_repo: SessionRepository = Depends(get_session_repository),
 ):
+    # Verify character exists
+    existing = repo.get(character_id, include_deleted=True)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Character '{character_id}' not found.",
+        )
+
+    # Active call protection
+    if hasattr(session_repo, "_get_connection"):
+        with session_repo._get_connection() as conn:
+            cursor = conn.execute(
+                "SELECT COUNT(*) FROM conversation_sessions WHERE character_id = ? AND status = 'active';",
+                (character_id,),
+            )
+            active_count = cursor.fetchone()[0]
+            if active_count > 0:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"Character '{character_id}' is currently on an active call. End the call before moving to Bin.",
+                )
+
     deleted = repo.delete(character_id)
     if not deleted:
         raise HTTPException(
@@ -214,11 +285,16 @@ async def create_runtime_session(
     rel_repo: RelationshipRepository = Depends(get_relationship_repository),
     mem_repo: MemoryRepository = Depends(get_memory_repository),
 ):
-    character = repo.get(request.character_id)
+    character = repo.get(request.character_id, include_deleted=True)
     if not character:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Character '{request.character_id}' not found.",
+        )
+    if character.deleted_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Character '{character.name}' is in the Bin. Restore the character before calling.",
         )
 
     try:

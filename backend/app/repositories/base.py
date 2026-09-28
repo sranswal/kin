@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from app.models.character import KinCharacter
 from app.models.memory import CharacterMemory
@@ -8,13 +10,18 @@ class CharacterRepository(ABC):
     """Abstract interface for character persistence."""
 
     @abstractmethod
-    def get(self, character_id: str) -> KinCharacter | None:
+    def get(self, character_id: str, include_deleted: bool = False) -> KinCharacter | None:
         """Retrieve a character by ID."""
         pass
 
     @abstractmethod
-    def list(self) -> list[KinCharacter]:
-        """List all saved characters."""
+    def list(self, include_deleted: bool = False) -> list[KinCharacter]:
+        """List active characters (or all if include_deleted is True)."""
+        pass
+
+    @abstractmethod
+    def list_deleted(self) -> list[KinCharacter]:
+        """List soft-deleted characters in the Bin."""
         pass
 
     @abstractmethod
@@ -29,7 +36,27 @@ class CharacterRepository(ABC):
 
     @abstractmethod
     def delete(self, character_id: str) -> bool:
-        """Delete a character by ID."""
+        """Soft delete a character by ID (moves to Bin)."""
+        pass
+
+    @abstractmethod
+    def soft_delete(self, character_id: str) -> bool:
+        """Soft delete a character by ID (moves to Bin)."""
+        pass
+
+    @abstractmethod
+    def restore(self, character_id: str) -> bool:
+        """Restore a soft-deleted character from the Bin."""
+        pass
+
+    @abstractmethod
+    def permanent_delete(self, character_id: str) -> bool:
+        """Permanently delete a character and all its associated data."""
+        pass
+
+    @abstractmethod
+    def empty_bin(self) -> int:
+        """Permanently delete all characters in the Bin and return the count."""
         pass
 
 

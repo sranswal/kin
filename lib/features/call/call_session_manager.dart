@@ -108,9 +108,16 @@ class CallSessionManager extends ChangeNotifier {
       _status == CallStatus.connecting ||
       _status == CallStatus.active ||
       _status == CallStatus.minimized;
+  bool get hasActiveCall => isCallActive;
+  String? get activeCharacterId => _activeCharacter?.id;
+  String? get activeCharacterName => _activeCharacter?.name;
   bool get isMinimized => _status == CallStatus.minimized;
   bool get isConnected =>
       _status == CallStatus.active || _status == CallStatus.minimized;
+
+  bool isCharacterOnCall(String characterId) {
+    return hasActiveCall && activeCharacterId == characterId;
+  }
   bool get characterPresent => _characterPresent;
   bool get characterSpeaking => _characterSpeaking;
   bool get userSpeaking => _userSpeaking;
@@ -372,6 +379,168 @@ class CallSessionManager extends ChangeNotifier {
         ),
       ),
     );
+  }
+
+  /// Centralized guard for starting or restoring calls from any UI screen.
+  Future<void> initiateCall(
+    BuildContext context,
+    KinCharacter targetCharacter, {
+    String? appIdOverride,
+  }) async {
+    if (!hasActiveCall) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => KinCallPage(
+            character: targetCharacter,
+            appId: appIdOverride,
+          ),
+        ),
+      );
+      return;
+    }
+
+    // Case A: Calling the SAME character that is already on call
+    if (activeCharacterId == targetCharacter.id) {
+      restore(context);
+      return;
+    }
+
+    // Case B: Calling a DIFFERENT character while on an active/minimized call
+    final currentName = activeCharacterName ?? 'another character';
+    final result = await showDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: const Color(0xFF16161A),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+        title: Text(
+          "You're currently on a call with $currentName.",
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        content: Text(
+          'End your current call before calling ${targetCharacter.name}?',
+          style: const TextStyle(
+            color: Colors.white70,
+            fontSize: 14,
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop('cancel'),
+            child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop('return'),
+            child: Text(
+              'Return to $currentName',
+              style: const TextStyle(color: Colors.white),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogCtx).pop('end_and_call'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: const Text('End Call'),
+          ),
+        ],
+      ),
+    );
+
+    if (!context.mounted) return;
+
+    if (result == 'return') {
+      restore(context);
+    } else if (result == 'end_and_call') {
+      await endCall();
+      if (!context.mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => KinCallPage(
+            character: targetCharacter,
+            appId: appIdOverride,
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Active call protection helper before deleting a character.
+  Future<bool> checkCanDelete(BuildContext context, KinCharacter character) async {
+    if (!isCharacterOnCall(character.id)) {
+      return true;
+    }
+
+    final action = await showDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: const Color(0xFF16161A),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+        title: Text(
+          '${character.name} is currently on a call.',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        content: Text(
+          'End the call before moving ${character.name} to the Bin.',
+          style: const TextStyle(
+            color: Colors.white70,
+            fontSize: 14,
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop('return'),
+            child: const Text(
+              'Return to Call',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogCtx).pop('end'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: const Text('End Call'),
+          ),
+        ],
+      ),
+    );
+
+    if (action == 'return') {
+      if (context.mounted) {
+        restore(context);
+      }
+      return false;
+    } else if (action == 'end') {
+      await endCall();
+      return true;
+    }
+    return false;
   }
 
   Future<void> toggleMic() async {
