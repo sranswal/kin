@@ -25,14 +25,20 @@ class KinApp extends StatelessWidget {
         fontFamily: 'Arial',
       ),
       builder: (context, child) {
-        return Stack(
-          children: [
-            ?child,
-            const Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: MinimizedCallBanner(),
+        return Overlay(
+          initialEntries: [
+            OverlayEntry(
+              builder: (context) => Stack(
+                children: [
+                  ?child,
+                  const Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: MinimizedCallBanner(),
+                  ),
+                ],
+              ),
             ),
           ],
         );

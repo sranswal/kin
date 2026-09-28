@@ -284,3 +284,78 @@ def test_active_call_delete_protection_and_bin_call_rejection(bin_test_setup):
     )
     assert call_resp.status_code == 400
     assert "in the Bin" in call_resp.json()["detail"]
+
+
+def test_seeded_raj_lifecycle_soft_delete_restore_and_no_resurrection_on_restart():
+    """Verify seeded Raj can be deleted, moved to bin, restored, permanently deleted,
+    and restarting/reinitializing the repository does NOT resurrect him."""
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        db_path = Path(tmp_dir) / "raj_test.db"
+
+        # 1. First initialization: seeds Raj
+        repo1 = SQLiteCharacterRepository(db_path=db_path)
+        active1 = repo1.list()
+        assert any(c.id == "raj-roommate-001" for c in active1)
+        assert len(repo1.list_deleted()) == 0
+
+        # 2. Soft-delete Raj
+        deleted = repo1.soft_delete("raj-roommate-001")
+        assert deleted is True
+
+        # Raj is absent from active list
+        assert not any(c.id == "raj-roommate-001" for c in repo1.list())
+        # Raj appears in bin
+        deleted_list = repo1.list_deleted()
+        assert len(deleted_list) == 1
+        assert deleted_list[0].id == "raj-roommate-001"
+        assert deleted_list[0].deleted_at is not None
+
+        # 3. Simulate backend restart / re-initialization with same DB while Raj is soft-deleted
+        repo2 = SQLiteCharacterRepository(db_path=db_path)
+        # Verify Raj was NOT resurrected as active
+        assert not any(c.id == "raj-roommate-001" for c in repo2.list())
+        # Verify Raj is still in the bin
+        assert any(c.id == "raj-roommate-001" for c in repo2.list_deleted())
+
+        # 4. Restore Raj
+        restored = repo2.restore("raj-roommate-001")
+        assert restored is True
+        assert any(c.id == "raj-roommate-001" for c in repo2.list())
+        assert len(repo2.list_deleted()) == 0
+
+        # 5. Soft-delete again and permanently delete Raj
+        repo2.soft_delete("raj-roommate-001")
+        perm_deleted = repo2.permanent_delete("raj-roommate-001")
+        assert perm_deleted is True
+        assert repo2.get("raj-roommate-001", include_deleted=True) is None
+
+        # 6. Simulate another backend restart / re-initialization with empty database
+        repo3 = SQLiteCharacterRepository(db_path=db_path)
+        # Seeding must be idempotent - since Raj was already seeded and deleted, he must NOT be resurrected
+        assert len(repo3.list()) == 0
+        assert repo3.get("raj-roommate-001", include_deleted=True) is None
+
+
+def test_empty_bin_permanently_deletes_raj_and_restart_does_not_resurrect():
+    """Verify emptying bin permanently deletes Raj and restarting repository does not resurrect him."""
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        db_path = Path(tmp_dir) / "raj_empty_bin.db"
+
+        repo1 = SQLiteCharacterRepository(db_path=db_path)
+        assert any(c.id == "raj-roommate-001" for c in repo1.list())
+
+        # Soft delete Raj
+        repo1.soft_delete("raj-roommate-001")
+        assert len(repo1.list_deleted()) == 1
+
+        # Empty bin
+        count = repo1.empty_bin()
+        assert count == 1
+        assert len(repo1.list_deleted()) == 0
+        assert repo1.get("raj-roommate-001", include_deleted=True) is None
+
+        # Simulate restart
+        repo2 = SQLiteCharacterRepository(db_path=db_path)
+        assert len(repo2.list()) == 0
+        assert repo2.get("raj-roommate-001", include_deleted=True) is None
+

@@ -71,7 +71,11 @@ class CharacterApi {
     final response = await _client.delete(
       Uri.parse('$baseUrl/characters/$characterId'),
     );
-    return response.statusCode == 200;
+    if (response.statusCode != 200) {
+      final msg = response.body.isNotEmpty ? response.body : 'Status ${response.statusCode}';
+      throw Exception('Failed to delete character: $msg');
+    }
+    return true;
   }
 
   Future<List<KinCharacter>> listBin() async {

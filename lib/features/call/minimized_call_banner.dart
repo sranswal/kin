@@ -113,12 +113,16 @@ class MinimizedCallBanner extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(width: 6),
-                                Text(
-                                  'On call • ${manager.formattedCallTime}',
-                                  style: const TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
+                                Flexible(
+                                  child: Text(
+                                    'On call • ${manager.formattedCallTime}',
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                               ],
@@ -164,7 +168,6 @@ class MinimizedCallBanner extends StatelessWidget {
                           minimumSize: const Size(36, 36),
                         ),
                         icon: const Icon(Icons.call_end, size: 18),
-                        tooltip: 'End Call',
                       ),
                     ],
                   ),

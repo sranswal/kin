@@ -63,6 +63,14 @@ class SQLiteCharacterRepository(CharacterRepository):
                 );
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS app_metadata (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                );
+                """
+            )
             try:
                 conn.execute("ALTER TABLE characters ADD COLUMN deleted_at TIMESTAMP DEFAULT NULL;")
             except sqlite3.OperationalError:
@@ -71,10 +79,16 @@ class SQLiteCharacterRepository(CharacterRepository):
 
     def _seed_demo_characters(self) -> None:
         with self._get_connection() as conn:
-            cursor = conn.execute("SELECT COUNT(*) FROM characters;")
-            count = cursor.fetchone()[0]
-            if count == 0:
-                # Seed demo character (Raj) as ordinary character row
+            # Check if Raj already exists in database (active or soft-deleted)
+            cursor = conn.execute("SELECT id, deleted_at FROM characters WHERE id = ?;", (raj.id,))
+            existing_raj = cursor.fetchone()
+
+            # Check if demo character was already seeded in the past
+            cursor = conn.execute("SELECT value FROM app_metadata WHERE key = 'demo_seeded';")
+            already_seeded = cursor.fetchone() is not None
+
+            if existing_raj is None and not already_seeded:
+                # Fresh database: seed demo character (Raj) once
                 conn.execute(
                     """
                     INSERT INTO characters (id, name, role, data)
@@ -82,12 +96,27 @@ class SQLiteCharacterRepository(CharacterRepository):
                     """,
                     (raj.id, raj.name, raj.role, raj.model_dump_json()),
                 )
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO app_metadata (key, value)
+                    VALUES ('demo_seeded', '1');
+                    """
+                )
+                conn.commit()
+            elif existing_raj is not None and not already_seeded:
+                # Mark as seeded so future permanent deletions won't resurrect him
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO app_metadata (key, value)
+                    VALUES ('demo_seeded', '1');
+                    """
+                )
                 conn.commit()
 
             # Ensure all characters (seeded or existing) have a persistent voice assigned
             from app.services.voice_selector import VoiceSelector
 
-            cursor = conn.execute("SELECT id, data FROM characters;")
+            cursor = conn.execute("SELECT id, data FROM characters WHERE deleted_at IS NULL;")
             rows = cursor.fetchall()
             for row in rows:
                 char_id = row["id"]
@@ -221,9 +250,11 @@ class SQLiteCharacterRepository(CharacterRepository):
 
     def permanent_delete(self, character_id: str) -> bool:
         with self._get_connection() as conn:
-            conn.execute("DELETE FROM character_memories WHERE character_id = ?;", (character_id,))
-            conn.execute("DELETE FROM character_relationships WHERE character_id = ?;", (character_id,))
-            conn.execute("DELETE FROM conversation_sessions WHERE character_id = ?;", (character_id,))
+            for table in ("character_memories", "character_relationships", "conversation_sessions"):
+                try:
+                    conn.execute(f"DELETE FROM {table} WHERE character_id = ?;", (character_id,))
+                except sqlite3.OperationalError:
+                    pass
             cursor = conn.execute("DELETE FROM characters WHERE id = ?;", (character_id,))
             conn.commit()
             return cursor.rowcount > 0
@@ -236,9 +267,11 @@ class SQLiteCharacterRepository(CharacterRepository):
             if not ids:
                 return 0
             for char_id in ids:
-                conn.execute("DELETE FROM character_memories WHERE character_id = ?;", (char_id,))
-                conn.execute("DELETE FROM character_relationships WHERE character_id = ?;", (char_id,))
-                conn.execute("DELETE FROM conversation_sessions WHERE character_id = ?;", (char_id,))
+                for table in ("character_memories", "character_relationships", "conversation_sessions"):
+                    try:
+                        conn.execute(f"DELETE FROM {table} WHERE character_id = ?;", (char_id,))
+                    except sqlite3.OperationalError:
+                        pass
                 conn.execute("DELETE FROM characters WHERE id = ?;", (char_id,))
             conn.commit()
             return len(ids)
@@ -395,6 +428,14 @@ class SQLiteSessionRepository(SessionRepository):
                     started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     ended_at TIMESTAMP
                 );
+                """
+            )
+            # Reconcile stale active sessions on startup
+            conn.execute(
+                """
+                UPDATE conversation_sessions
+                SET status = 'ended', ended_at = CURRENT_TIMESTAMP
+                WHERE status = 'active';
                 """
             )
             conn.commit()
