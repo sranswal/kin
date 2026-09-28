@@ -26,6 +26,8 @@ class Behavior(BaseModel):
 
 
 class VoiceProfile(BaseModel):
+    provider: str = "gemini"
+    voice_id: str | None = None
     description: str = ""
     accent: str = ""
     tone: str = ""

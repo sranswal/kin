@@ -60,6 +60,13 @@ User's character description:
 
         character = KinCharacter.model_validate(response.parsed)
 
+        # Ensure persistent voice is assigned immediately upon creation
+        from app.services.voice_selector import VoiceSelector
+
+        if not character.voice.voice_id:
+            character.voice.voice_id = VoiceSelector.determine_voice(character)
+            character.voice.provider = "gemini"
+
         # Enforce unique, collision-free ID formatted as {name_slug}-{unique_suffix}
         name_slug = re.sub(r"[^a-zA-Z0-9]+", "-", character.name.lower()).strip("-")
         if not name_slug:

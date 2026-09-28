@@ -8,9 +8,23 @@ from agora_agent.types.mllm_turn_detection_agora_vad_config import (
     MllmTurnDetectionAgoraVadConfig,
 )
 
-from app.agents.runtime_prompt import build_character_system_prompt
+from app.agents.runtime_prompt import (
+    build_character_system_prompt,
+    build_contextual_greeting,
+)
 from app.models.character import KinCharacter
+from app.repositories.base import (
+    CharacterRepository,
+    MemoryRepository,
+    RelationshipRepository,
+)
+from app.repositories.sqlite import (
+    SQLiteCharacterRepository,
+    SQLiteMemoryRepository,
+    SQLiteRelationshipRepository,
+)
 from app.services.agora import AgoraService
+from app.services.voice_selector import VoiceSelector
 
 logger = logging.getLogger(__name__)
 
@@ -18,8 +32,16 @@ logger = logging.getLogger(__name__)
 class RuntimeAgent:
     """Runs a KIN character through Agora Conversational AI."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        character_repo: CharacterRepository | None = None,
+        relationship_repo: RelationshipRepository | None = None,
+        memory_repo: MemoryRepository | None = None,
+    ) -> None:
         self.agora = AgoraService()
+        self.character_repo = character_repo or SQLiteCharacterRepository()
+        self.relationship_repo = relationship_repo or SQLiteRelationshipRepository()
+        self.memory_repo = memory_repo or SQLiteMemoryRepository()
 
         gemini_api_key = os.getenv("GEMINI_API_KEY")
 
@@ -33,9 +55,47 @@ class RuntimeAgent:
         character: KinCharacter,
         channel: str,
         remote_uid: str = "1001",
+        user_id: str = "default_user",
     ) -> str:
-        system_prompt = build_character_system_prompt(character)
-        greeting = f"Hello! I am {character.name}."
+        # 1. Deterministic and persistent voice selection
+        voice_id = VoiceSelector.get_or_assign_voice(
+            character, repository=self.character_repo
+        )
+        logger.info(
+            "[VOICE] Starting character '%s' (%s) with voice_id: '%s'",
+            character.name,
+            character.id,
+            voice_id,
+        )
+
+        # 2. Retrieve relationship context & top persistent memories
+        relationship = self.relationship_repo.get_relationship(
+            character.id, user_id=user_id
+        )
+        memories = self.memory_repo.get_memories(
+            character.id, user_id=user_id, limit=8
+        )
+        mem_msg = f"[MEMORY] retrieved for next session: {len(memories)} memories"
+        print(mem_msg, flush=True)
+        logger.info(mem_msg)
+        for m in memories:
+            logger.info("  - [%s] %s", m.category, m.content)
+
+        # 3. Contextual prompt & greeting
+        system_prompt = build_character_system_prompt(
+            character=character,
+            relationship=relationship,
+            memories=memories,
+        )
+        inject_msg = f"[MEMORY] injecting {len(memories)} memories into runtime prompt"
+        print(inject_msg, flush=True)
+        logger.info(inject_msg)
+
+        greeting = build_contextual_greeting(
+            character=character,
+            relationship=relationship,
+            memories=memories,
+        )
 
         turn_detection = MllmTurnDetection(
             mode="agora_vad",
@@ -48,17 +108,25 @@ class RuntimeAgent:
         )
 
         logger.info(
-            "RuntimeAgent starting session for character '%s' in channel '%s' with turn_detection mode='%s'",
+            "[MEMORY] final prompt context for '%s' (sessions=%d):\n%s",
             character.name,
+            relationship.total_sessions,
+            system_prompt,
+        )
+        logger.info(
+            "RuntimeAgent starting session for character '%s' (voice='%s', sessions=%d, greeting='%s') in channel '%s'",
+            character.name,
+            voice_id,
+            relationship.total_sessions,
+            greeting,
             channel,
-            turn_detection.mode,
         )
 
         gemini_live = GeminiLive(
             api_key=self.gemini_api_key,
             model="models/gemini-3.8-live",
             instructions=system_prompt,
-            voice="Puck",
+            voice=voice_id,
             language_codes=["en-US"],
             affective_dialog=False,
             proactive_audio=False,

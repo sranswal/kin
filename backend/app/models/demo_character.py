@@ -75,6 +75,8 @@ raj = KinCharacter(
         "Raj knows he ate the user's biryani but refuses to admit it."
     ],
     voice=VoiceProfile(
+        provider="gemini",
+        voice_id="Puck",
         description="A confident, playful young Indian male voice.",
         accent="Indian English",
         tone="Confident and playful",

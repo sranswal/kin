@@ -10,7 +10,12 @@ from pydantic import BaseModel, Field
 
 from app.agents.creator import CreatorAgent
 from app.agents.runtime import RuntimeAgent
-from app.dependencies import get_character_repository
+from app.dependencies import (
+    get_character_repository,
+    get_memory_repository,
+    get_relationship_repository,
+    get_session_repository,
+)
 from app.services.speech import (
     SpeechProvider,
     get_speech_provider,
@@ -20,23 +25,50 @@ from app.models.character import (
     CharacterExtractionRequest,
     KinCharacter,
 )
-from app.repositories.base import CharacterRepository
+from app.models.memory import (
+    CharacterMemory,
+    MemoryListResponse,
+)
+import logging
+
+from app.models.session import (
+    ConversationSession,
+    EndSessionRequest,
+    EndSessionResponse,
+    TranscriptTurn,
+)
+from app.repositories.base import (
+    CharacterRepository,
+    MemoryRepository,
+    RelationshipRepository,
+    SessionRepository,
+)
+from app.services.agora import AgoraService
 from app.services.agora_token import AgoraTokenService
+from app.services.memory_extractor import MemoryExtractor
 
 load_dotenv()
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+)
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="KIN API",
     description="Backend for KIN voice-first AI characters.",
-    version="0.3.0",
+    version="0.4.0",
 )
 
 
 class RuntimeSessionRequest(BaseModel):
     character_id: str = Field(..., description="ID of the character to start call with")
+    user_id: str = Field(default="default_user", description="ID of the user")
 
 
 class RuntimeSessionResponse(BaseModel):
+    session_id: str
     status: str
     agent_id: str
     character_id: str
@@ -45,6 +77,7 @@ class RuntimeSessionResponse(BaseModel):
     uid: int
     rtc_token: str
     app_id: str
+
 
 
 @app.get("/health")
@@ -175,6 +208,9 @@ async def transcribe_speech(
 async def create_runtime_session(
     request: RuntimeSessionRequest,
     repo: CharacterRepository = Depends(get_character_repository),
+    session_repo: SessionRepository = Depends(get_session_repository),
+    rel_repo: RelationshipRepository = Depends(get_relationship_repository),
+    mem_repo: MemoryRepository = Depends(get_memory_repository),
 ):
     character = repo.get(request.character_id)
     if not character:
@@ -184,7 +220,17 @@ async def create_runtime_session(
         )
 
     try:
-        runtime = RuntimeAgent()
+        logger.info(
+            "Creating runtime session for character '%s' (%s), user '%s'",
+            character.name,
+            character.id,
+            request.user_id,
+        )
+        runtime = RuntimeAgent(
+            character_repo=repo,
+            relationship_repo=rel_repo,
+            memory_repo=mem_repo,
+        )
         session_id = uuid.uuid4().hex[:10]
         # Clean channel name using character id slug
         channel_slug = "".join(c for c in character.id if c.isalnum() or c == "-")[:12]
@@ -195,7 +241,18 @@ async def create_runtime_session(
             character=character,
             channel=channel,
             remote_uid=remote_uid,
+            user_id=request.user_id,
         )
+
+        session_obj = ConversationSession(
+            id=session_id,
+            character_id=character.id,
+            user_id=request.user_id,
+            channel=channel,
+            agent_id=agent_id,
+            status="active",
+        )
+        session_repo.create_session(session_obj)
 
         token_service = AgoraTokenService()
         rtc_token = token_service.generate_rtc_token(
@@ -204,6 +261,7 @@ async def create_runtime_session(
         )
 
         return RuntimeSessionResponse(
+            session_id=session_id,
             status="started",
             agent_id=agent_id,
             character_id=character.id,
@@ -219,6 +277,159 @@ async def create_runtime_session(
             status_code=500,
             detail=f"Runtime session failed: {exc}",
         ) from exc
+
+
+@app.post("/runtime/session/{session_id}/end", response_model=EndSessionResponse)
+async def end_runtime_session(
+    session_id: str,
+    request: EndSessionRequest,
+    repo: CharacterRepository = Depends(get_character_repository),
+    session_repo: SessionRepository = Depends(get_session_repository),
+    rel_repo: RelationshipRepository = Depends(get_relationship_repository),
+    mem_repo: MemoryRepository = Depends(get_memory_repository),
+):
+    session = session_repo.get_session(session_id)
+    if not session:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Session '{session_id}' not found.",
+        )
+
+    character = repo.get(session.character_id)
+    if not character:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Character '{session.character_id}' not found.",
+        )
+
+    # 1. End session in repository
+    session_repo.end_session(session_id)
+
+    # 2. Extract durable memories
+    extracted_count = 0
+    turns = list(request.transcript)
+
+    # Fallback to Agora agent history if client-side transcript turns are missing
+    if not turns and session.agent_id:
+        try:
+            agora_svc = AgoraService()
+            history_resp = agora_svc.client.agents.get_history(
+                appid=agora_svc.app_id,
+                agent_id=session.agent_id,
+            )
+            if history_resp and history_resp.contents:
+                for item in history_resp.contents:
+                    if item.content and item.content.strip():
+                        role = "user" if item.role == "user" else "assistant"
+                        turns.append(TranscriptTurn(role=role, text=item.content.strip()))
+                logger.info(
+                    "[MEMORY] Fallback retrieved %d turns from Agora agent history for session %s",
+                    len(turns),
+                    session_id,
+                )
+        except Exception as exc:
+            logger.warning("[MEMORY] Failed to query Agora agent history fallback: %s", exc)
+
+    recv_msg = f"[MEMORY] transcript received: {len(turns)} turns"
+    print(recv_msg, flush=True)
+    logger.info(recv_msg)
+    for t in turns:
+        logger.info("  [%s]: %s", t.role, t.text)
+
+    if turns:
+        extractor = MemoryExtractor()
+        extracted_memories = await extractor.extract_memories(
+            transcript=turns,
+            character=character,
+        )
+        ext_msg = f"[MEMORY] extracted: {len(extracted_memories)} memories"
+        print(ext_msg, flush=True)
+        logger.info(ext_msg)
+        for m in extracted_memories:
+            logger.info("  - [%s] (importance=%.2f) %s", m.category, m.importance, m.content)
+
+        if extracted_memories:
+            to_save = [
+                CharacterMemory(
+                    id=str(uuid.uuid4()),
+                    character_id=character.id,
+                    user_id=session.user_id,
+                    session_id=session_id,
+                    content=m.content,
+                    category=m.category,
+                    importance=m.importance,
+                )
+                for m in extracted_memories
+            ]
+            mem_repo.add_memories(to_save)
+            extracted_count = len(to_save)
+
+    pers_msg = f"[MEMORY] persisted: {extracted_count} memories"
+    print(pers_msg, flush=True)
+    logger.info(pers_msg)
+
+    # 3. Update persistent relationship
+    rel_repo.update_relationship(
+        character_id=character.id,
+        user_id=session.user_id,
+        increment_sessions=True,
+    )
+
+    return EndSessionResponse(
+        session_id=session_id,
+        status="ended",
+        memories_extracted=extracted_count,
+        relationship_updated=True,
+    )
+
+
+@app.get("/characters/{character_id}/memories", response_model=MemoryListResponse)
+async def list_character_memories(
+    character_id: str,
+    user_id: str = "default_user",
+    limit: int = 20,
+    mem_repo: MemoryRepository = Depends(get_memory_repository),
+):
+    memories = mem_repo.get_memories(
+        character_id=character_id, user_id=user_id, limit=limit
+    )
+    return MemoryListResponse(
+        character_id=character_id,
+        memories=memories,
+        total=len(memories),
+    )
+
+
+@app.delete("/characters/{character_id}/memories")
+async def clear_character_memories(
+    character_id: str,
+    user_id: str = "default_user",
+    mem_repo: MemoryRepository = Depends(get_memory_repository),
+):
+    count = mem_repo.clear_memories(character_id=character_id, user_id=user_id)
+    return {
+        "character_id": character_id,
+        "user_id": user_id,
+        "deleted_count": count,
+    }
+
+
+@app.delete("/memories/{memory_id}")
+async def delete_memory(
+    memory_id: str,
+    mem_repo: MemoryRepository = Depends(get_memory_repository),
+):
+    deleted = mem_repo.delete_memory(memory_id)
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Memory '{memory_id}' not found.",
+        )
+    return {
+        "memory_id": memory_id,
+        "deleted": True,
+    }
+
 
 
 # Debug Endpoints

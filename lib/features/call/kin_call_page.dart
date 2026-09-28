@@ -1,10 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../../models/kin_character.dart';
-import 'agora_call_service.dart';
-import 'runtime_api.dart';
+import 'call_session_manager.dart';
 
 class KinCallPage extends StatefulWidget {
   final KinCharacter character;
@@ -22,21 +19,7 @@ class KinCallPage extends StatefulWidget {
 
 class _KinCallPageState extends State<KinCallPage>
     with SingleTickerProviderStateMixin {
-  final AgoraCallService _callService = AgoraCallService();
-  final RuntimeApi _runtimeApi = RuntimeApi();
-
-  bool _connected = false;
-  bool _characterPresent = false;
-  bool _loading = true;
-  bool _micEnabled = true;
-  bool _characterSpeaking = false;
-  bool _userSpeaking = false;
-
-  String? _error;
-
-  Timer? _callTimer;
-  int _callSeconds = 0;
-
+  final CallSessionManager _manager = CallSessionManager.instance;
   late final AnimationController _pulseController;
 
   @override
@@ -48,191 +31,87 @@ class _KinCallPageState extends State<KinCallPage>
       duration: const Duration(milliseconds: 1400),
     )..repeat(reverse: true);
 
-    debugPrint('[KIN_CALL_PAGE] initState() called for character=${widget.character.name} (${widget.character.id})');
-    _startCall();
-  }
-
-  Future<void> _startCall() async {
-    debugPrint('[KIN_CALL_PAGE] _startCall() initiated for characterId=${widget.character.id}');
-    try {
-      debugPrint('[KIN_CALL_PAGE] 1. Requesting createSession from runtime API...');
-      final session = await _runtimeApi.createSession(
-        characterId: widget.character.id,
-      );
-      debugPrint(
-        '[KIN_CALL_PAGE] 2. createSession() response: '
-        'channel=${session.channel}, '
-        'uid=${session.uid}, '
-        'agentId=${session.agentId}, '
-        'appId=${session.appId}, '
-        'tokenLength=${session.rtcToken.length}',
-      );
-
-      final effectiveAppId = (widget.appId != null && widget.appId!.isNotEmpty)
-          ? widget.appId!
-          : session.appId;
-
-      if (effectiveAppId.isEmpty) {
-        throw Exception(
-          'Agora App ID not configured. Set AGORA_APP_ID in backend or build config.',
-        );
-      }
-
-      debugPrint('[KIN_CALL_PAGE] 3. Calling _callService.join() with effectiveAppId=$effectiveAppId...');
-      await _callService.join(
-        appId: effectiveAppId,
-        token: session.rtcToken,
-        channel: session.channel,
-        uid: session.uid,
-        onJoined: () {
-          debugPrint('[KIN_CALL_PAGE] CALLBACK onJoined() received.');
-          if (!mounted) return;
-
-          setState(() {
-            _connected = true;
-            _loading = false;
-          });
-
-          _startCallTimer();
-        },
-        onRemoteUserJoined: (remoteUid) {
-          debugPrint('[KIN_CALL_PAGE] CALLBACK onRemoteUserJoined: remoteUid=$remoteUid');
-          if (!mounted) return;
-
-          setState(() {
-            _characterPresent = true;
-          });
-        },
-        onRemoteUserLeft: (remoteUid) {
-          debugPrint('[KIN_CALL_PAGE] CALLBACK onRemoteUserLeft: remoteUid=$remoteUid');
-          if (!mounted) return;
-
-          setState(() {
-            _characterPresent = false;
-            _characterSpeaking = false;
-          });
-        },
-        onAudioVolume: ({
-          required int uid,
-          required int volume,
-        }) {
-          if (!mounted) return;
-
-          final isLocalUser = uid == 0;
-
-          if (isLocalUser) {
-            setState(() {
-              _userSpeaking = volume > 20;
-            });
-          } else {
-            setState(() {
-              _characterSpeaking = volume > 20;
-            });
-          }
-        },
-        onError: (message) {
-          debugPrint('[KIN_CALL_PAGE] CALLBACK onError: message=$message');
-          if (!mounted) return;
-
-          setState(() {
-            _loading = false;
-            _error = message;
-          });
-        },
-      );
-      debugPrint('[KIN_CALL_PAGE] _callService.join() call returned.');
-    } catch (error, stackTrace) {
-      debugPrint('[KIN_CALL_PAGE] ERROR in _startCall(): $error\n$stackTrace');
-      if (!mounted) return;
-
-      setState(() {
-        _loading = false;
-        _error = error.toString();
+    debugPrint(
+      '[KIN_CALL_PAGE] initState() called for character=${widget.character.name} (${widget.character.id})',
+    );
+    if ((!_manager.isCallActive ||
+            _manager.activeCharacter?.id != widget.character.id) &&
+        _manager.status != CallStatus.ending &&
+        _manager.status != CallStatus.ended) {
+      _manager
+          .startCall(widget.character, appIdOverride: widget.appId)
+          .catchError((e) {
+        debugPrint('[KIN_CALL_PAGE] startCall error: $e');
       });
     }
   }
 
-  void _startCallTimer() {
-    _callTimer?.cancel();
-
-    _callTimer = Timer.periodic(
-      const Duration(seconds: 1),
-      (_) {
-        if (!mounted) return;
-
-        setState(() {
-          _callSeconds++;
-        });
-      },
-    );
+  void _minimize() {
+    if (_manager.status == CallStatus.ending || _manager.status == CallStatus.ended) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    debugPrint('[KIN_CALL_PAGE] Minimizing call for ${widget.character.name}');
+    _manager.minimize();
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
-  String get _formattedCallTime {
-    final minutes = _callSeconds ~/ 60;
-    final seconds = _callSeconds % 60;
-
-    return '${minutes.toString().padLeft(2, '0')}:'
-        '${seconds.toString().padLeft(2, '0')}';
-  }
-
-  Future<void> _toggleMic() async {
-    final enabled = !_micEnabled;
-
-    await _callService.setMicEnabled(enabled);
-
-    if (!mounted) return;
-
-    setState(() {
-      _micEnabled = enabled;
-    });
-  }
-
-  Future<void> _toggleSpeaker() async {
-    await _callService.setSpeakerphoneEnabled(true);
-  }
-
-  Future<void> _leave() async {
-    debugPrint('[KIN_CALL_PAGE] _leave() user initiated. Caller stack trace:\n${StackTrace.current}');
-    _callTimer?.cancel();
-
-    await _callService.leave();
-
-    if (!mounted) return;
-
-    Navigator.of(context).pop();
+  Future<void> _endCall() async {
+    if (_manager.status == CallStatus.ending || _manager.status == CallStatus.ended) {
+      return;
+    }
+    debugPrint('[KIN_CALL_PAGE] Ending call for ${widget.character.name}');
+    await _manager.endCall();
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
   void dispose() {
-    debugPrint('[KIN_CALL_PAGE] dispose() invoked! Caller stack trace:\n${StackTrace.current}');
-    _callTimer?.cancel();
+    debugPrint('[KIN_CALL_PAGE] dispose() invoked');
     _pulseController.dispose();
-    _callService.leave();
+    if (_manager.isCallActive &&
+        !_manager.isMinimized &&
+        _manager.status != CallStatus.ending &&
+        _manager.status != CallStatus.ended) {
+      _manager.minimize();
+    }
     super.dispose();
   }
 
   String get _statusText {
-    if (_error != null) {
+    if (_manager.status == CallStatus.ending) {
+      return 'Ending call...';
+    }
+
+    if (_manager.status == CallStatus.ended) {
+      return 'Call ended';
+    }
+
+    if (_manager.errorMessage != null) {
       return 'Something went wrong';
     }
 
-    if (_loading) {
+    if (_manager.status == CallStatus.connecting) {
       return 'Calling ${widget.character.name}...';
     }
 
-    if (!_connected) {
+    if (!_manager.isConnected) {
       return 'Connecting...';
     }
 
-    if (!_characterPresent) {
+    if (!_manager.characterPresent) {
       return 'Waiting for ${widget.character.name}...';
     }
 
-    if (_characterSpeaking) {
+    if (_manager.characterSpeaking) {
       return '${widget.character.name} is speaking';
     }
 
-    if (_userSpeaking) {
+    if (_manager.userSpeaking) {
       return 'Listening...';
     }
 
@@ -241,58 +120,74 @@ class _KinCallPageState extends State<KinCallPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF08080A),
-      body: SafeArea(
-        child: Stack(
-          children: [
-            // Background glow.
-            Positioned(
-              top: -140,
-              left: -100,
-              right: -100,
-              child: AnimatedBuilder(
-                animation: _pulseController,
-                builder: (context, child) {
-                  final opacity = _characterSpeaking
-                      ? 0.10 + (_pulseController.value * 0.08)
-                      : 0.05;
+    return AnimatedBuilder(
+      animation: _manager,
+      builder: (context, _) {
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, result) {
+            if (didPop) return;
+            if (_manager.status == CallStatus.ending || _manager.status == CallStatus.ended) {
+              Navigator.of(context).pop();
+              return;
+            }
+            _minimize();
+          },
+          child: Scaffold(
+            backgroundColor: const Color(0xFF08080A),
+            body: SafeArea(
+              child: Stack(
+                children: [
+                  // Background glow.
+                  Positioned(
+                    top: -140,
+                    left: -100,
+                    right: -100,
+                    child: AnimatedBuilder(
+                      animation: _pulseController,
+                      builder: (context, child) {
+                        final opacity = _manager.characterSpeaking
+                            ? 0.10 + (_pulseController.value * 0.08)
+                            : 0.05;
 
-                  return Container(
-                    height: 360,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.white.withValues(
-                            alpha: opacity,
+                        return Container(
+                          height: 360,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.white.withValues(
+                                  alpha: opacity,
+                                ),
+                                blurRadius: 140,
+                                spreadRadius: 60,
+                              ),
+                            ],
                           ),
-                          blurRadius: 140,
-                          spreadRadius: 60,
-                        ),
-                      ],
+                        );
+                      },
                     ),
-                  );
-                },
+                  ),
+
+                  Column(
+                    children: [
+                      _buildHeader(),
+
+                      Expanded(
+                        child: Center(
+                          child: _buildCharacterArea(),
+                        ),
+                      ),
+
+                      _buildControls(),
+                    ],
+                  ),
+                ],
               ),
             ),
-
-            Column(
-              children: [
-                _buildHeader(),
-
-                Expanded(
-                  child: Center(
-                    child: _buildCharacterArea(),
-                  ),
-                ),
-
-                _buildControls(),
-              ],
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -303,12 +198,12 @@ class _KinCallPageState extends State<KinCallPage>
         children: [
           _GlassButton(
             icon: Icons.keyboard_arrow_down_rounded,
-            onPressed: _leave,
+            onPressed: _minimize,
           ),
 
           const Spacer(),
 
-          if (_connected)
+          if (_manager.isConnected)
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -322,7 +217,7 @@ class _KinCallPageState extends State<KinCallPage>
                 ),
                 const SizedBox(width: 7),
                 Text(
-                  _formattedCallTime,
+                  _manager.formattedCallTime,
                   style: const TextStyle(
                     color: Colors.white70,
                     fontSize: 13,
@@ -345,7 +240,7 @@ class _KinCallPageState extends State<KinCallPage>
   }
 
   Widget _buildCharacterArea() {
-    final isActive = _characterSpeaking || _userSpeaking;
+    final isActive = _manager.characterSpeaking || _manager.userSpeaking;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -359,54 +254,50 @@ class _KinCallPageState extends State<KinCallPage>
 
             return Transform.scale(
               scale: pulse,
-              child: _buildAvatar(),
+              child: _buildAvatar(isActive: isActive),
             );
           },
         ),
 
-        const SizedBox(height: 30),
+        const SizedBox(height: 36),
 
         Text(
           widget.character.name,
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 30,
+            fontSize: 26,
             fontWeight: FontWeight.w600,
-            letterSpacing: -0.5,
+            letterSpacing: -0.4,
           ),
         ),
 
-        const SizedBox(height: 10),
+        const SizedBox(height: 6),
 
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 200),
-          child: Text(
-            _statusText,
-            key: ValueKey(_statusText),
-            style: TextStyle(
-              color: _error != null
-                  ? Colors.redAccent
-                  : _characterSpeaking
-                      ? Colors.white
-                      : Colors.white54,
-              fontSize: 15,
-              fontWeight: FontWeight.w400,
-            ),
+        Text(
+          widget.character.role,
+          style: const TextStyle(
+            color: Colors.white38,
+            fontSize: 13,
+            fontWeight: FontWeight.w400,
+            letterSpacing: 0.2,
           ),
         ),
 
-        if (_error != null) ...[
-          const SizedBox(height: 16),
+        const SizedBox(height: 18),
+
+        _buildStatusPill(),
+
+        if (_manager.errorMessage != null) ...[
+          const SizedBox(height: 14),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 40),
             child: Text(
-              _error!,
+              _manager.errorMessage!,
               textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                color: Colors.redAccent,
+                color: Color(0xFFF87171),
                 fontSize: 12,
+                height: 1.4,
               ),
             ),
           ),
@@ -415,29 +306,108 @@ class _KinCallPageState extends State<KinCallPage>
     );
   }
 
-  Widget _buildAvatar() {
-    final isSpeaking = _characterSpeaking;
-    final isListening = _userSpeaking;
+  Widget _buildStatusPill() {
+    final isError = _manager.errorMessage != null;
+    final isSpeaking = _manager.characterSpeaking;
+    final isListening = _manager.userSpeaking;
+
+    Color dotColor = Colors.white24;
+    if (isError) {
+      dotColor = const Color(0xFFEF4444);
+    } else if (isSpeaking) {
+      dotColor = const Color(0xFF6EE7B7);
+    } else if (isListening) {
+      dotColor = const Color(0xFF60A5FA);
+    } else if (_manager.characterPresent) {
+      dotColor = const Color(0xFF6EE7B7);
+    }
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.08),
+          width: 0.5,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: dotColor,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            _statusText,
+            style: const TextStyle(
+              color: Colors.white60,
+              fontSize: 12,
+              fontWeight: FontWeight.w400,
+              letterSpacing: 0.2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAvatar({required bool isActive}) {
+    final isSpeaking = _manager.characterSpeaking;
+    final isListening = _manager.userSpeaking;
 
     return SizedBox(
-      width: 190,
-      height: 190,
+      width: 172,
+      height: 172,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          // Outer speaking ring.
+          // Outer halo ring.
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 300),
+            width: isSpeaking
+                ? 172
+                : isListening
+                    ? 168
+                    : 154,
+            height: isSpeaking
+                ? 172
+                : isListening
+                    ? 168
+                    : 154,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: isSpeaking
+                    ? Colors.white.withValues(alpha: 0.16)
+                    : isListening
+                        ? Colors.white.withValues(alpha: 0.10)
+                        : Colors.transparent,
+                width: 1,
+              ),
+            ),
+          ),
+
+          // Mid ring.
           AnimatedContainer(
             duration: const Duration(milliseconds: 250),
             width: isSpeaking
-                ? 190
+                ? 156
                 : isListening
-                    ? 180
-                    : 168,
+                    ? 152
+                    : 146,
             height: isSpeaking
-                ? 190
+                ? 156
                 : isListening
-                    ? 180
-                    : 168,
+                    ? 152
+                    : 146,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
@@ -496,7 +466,7 @@ class _KinCallPageState extends State<KinCallPage>
               width: 18,
               height: 18,
               decoration: BoxDecoration(
-                color: _characterPresent
+                color: _manager.characterPresent
                     ? const Color(0xFF6EE7B7)
                     : Colors.white24,
                 shape: BoxShape.circle,
@@ -519,25 +489,28 @@ class _KinCallPageState extends State<KinCallPage>
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
           _CallControlButton(
-            icon: _micEnabled
+            icon: _manager.micEnabled
                 ? Icons.mic_rounded
                 : Icons.mic_off_rounded,
-            label: _micEnabled ? 'Mute' : 'Unmute',
-            active: !_micEnabled,
-            onPressed: _toggleMic,
+            label: _manager.micEnabled ? 'Mute' : 'Unmute',
+            active: !_manager.micEnabled,
+            onPressed: () => _manager.toggleMic(),
           ),
 
           _CallControlButton(
             icon: Icons.volume_up_rounded,
             label: 'Speaker',
-            onPressed: _toggleSpeaker,
+            onPressed: () => _manager.toggleSpeaker(),
           ),
 
           _CallControlButton(
             icon: Icons.call_end_rounded,
             label: 'End',
             destructive: true,
-            onPressed: _leave,
+            onPressed: (_manager.status == CallStatus.ending ||
+                    _manager.status == CallStatus.ended)
+                ? () {}
+                : _endCall,
           ),
         ],
       ),
@@ -593,45 +566,56 @@ class _CallControlButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final background = destructive
-        ? Colors.redAccent
-        : active
-            ? Colors.white
-            : Colors.white.withValues(alpha: 0.08);
+    Color backgroundColor;
+    Color foregroundColor;
+    Color borderColor;
 
-    final foreground = destructive
-        ? Colors.white
-        : active
-            ? Colors.black
-            : Colors.white;
+    if (destructive) {
+      backgroundColor = const Color(0xFFEF4444);
+      foregroundColor = Colors.white;
+      borderColor = Colors.transparent;
+    } else if (active) {
+      backgroundColor = Colors.white.withValues(alpha: 0.18);
+      foregroundColor = Colors.white;
+      borderColor = Colors.white.withValues(alpha: 0.25);
+    } else {
+      backgroundColor = Colors.white.withValues(alpha: 0.06);
+      foregroundColor = Colors.white70;
+      borderColor = Colors.white.withValues(alpha: 0.08);
+    }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Material(
-          color: background,
+          color: backgroundColor,
           shape: const CircleBorder(),
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onPressed,
-            child: SizedBox(
-              width: 62,
-              height: 62,
+            child: Container(
+              width: 58,
+              height: 58,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: borderColor, width: 0.5),
+              ),
               child: Icon(
                 icon,
-                color: foreground,
-                size: 25,
+                color: foregroundColor,
+                size: 24,
               ),
             ),
           ),
         ),
-        const SizedBox(height: 9),
+        const SizedBox(height: 8),
         Text(
           label,
-          style: const TextStyle(
-            color: Colors.white54,
-            fontSize: 12,
+          style: TextStyle(
+            color: destructive ? const Color(0xFFEF4444) : Colors.white38,
+            fontSize: 11,
             fontWeight: FontWeight.w400,
+            letterSpacing: 0.2,
           ),
         ),
       ],

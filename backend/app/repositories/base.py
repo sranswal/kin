@@ -1,5 +1,7 @@
 from abc import ABC, abstractmethod
 from app.models.character import KinCharacter
+from app.models.memory import CharacterMemory
+from app.models.session import ConversationSession, CharacterRelationship
 
 
 class CharacterRepository(ABC):
@@ -29,3 +31,79 @@ class CharacterRepository(ABC):
     def delete(self, character_id: str) -> bool:
         """Delete a character by ID."""
         pass
+
+
+class MemoryRepository(ABC):
+    """Abstract interface for memory persistence."""
+
+    @abstractmethod
+    def get_memories(
+        self, character_id: str, user_id: str = "default_user", limit: int = 10
+    ) -> list[CharacterMemory]:
+        """Retrieve top memories for a character and user ordered by importance and recency."""
+        pass
+
+    @abstractmethod
+    def add_memory(self, memory: CharacterMemory) -> CharacterMemory:
+        """Store a new memory."""
+        pass
+
+    @abstractmethod
+    def add_memories(self, memories: list[CharacterMemory]) -> list[CharacterMemory]:
+        """Store multiple memories in batch."""
+        pass
+
+    @abstractmethod
+    def delete_memory(self, memory_id: str) -> bool:
+        """Delete a single memory by ID."""
+        pass
+
+    @abstractmethod
+    def clear_memories(self, character_id: str, user_id: str = "default_user") -> int:
+        """Delete all memories for a character and user."""
+        pass
+
+
+class SessionRepository(ABC):
+    """Abstract interface for conversation session persistence."""
+
+    @abstractmethod
+    def create_session(self, session: ConversationSession) -> ConversationSession:
+        """Create a new conversation session."""
+        pass
+
+    @abstractmethod
+    def get_session(self, session_id: str) -> ConversationSession | None:
+        """Retrieve a session by ID."""
+        pass
+
+    @abstractmethod
+    def end_session(
+        self, session_id: str, ended_at: str | None = None
+    ) -> ConversationSession | None:
+        """Mark a session as ended."""
+        pass
+
+
+class RelationshipRepository(ABC):
+    """Abstract interface for user-character relationship persistence."""
+
+    @abstractmethod
+    def get_relationship(
+        self, character_id: str, user_id: str = "default_user"
+    ) -> CharacterRelationship:
+        """Get or initialize the relationship state between user and character."""
+        pass
+
+    @abstractmethod
+    def update_relationship(
+        self,
+        character_id: str,
+        user_id: str = "default_user",
+        relationship_score: float | None = None,
+        increment_sessions: bool = True,
+        last_session_at: str | None = None,
+    ) -> CharacterRelationship:
+        """Update relationship metrics after a session or interaction."""
+        pass
+

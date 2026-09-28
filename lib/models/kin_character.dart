@@ -231,6 +231,8 @@ class Behavior {
 }
 
 class VoiceProfile {
+  final String provider;
+  final String? voiceId;
   final String description;
   final String accent;
   final String tone;
@@ -239,6 +241,8 @@ class VoiceProfile {
   final double speed;
 
   const VoiceProfile({
+    this.provider = 'gemini',
+    this.voiceId,
     required this.description,
     required this.accent,
     required this.tone,
@@ -249,6 +253,8 @@ class VoiceProfile {
 
   factory VoiceProfile.fromJson(Map<String, dynamic> json) {
     return VoiceProfile(
+      provider: json['provider'] as String? ?? 'gemini',
+      voiceId: json['voice_id'] as String?,
       description: json['description'] as String? ?? '',
       accent: json['accent'] as String? ?? '',
       tone: json['tone'] as String? ?? '',
@@ -260,6 +266,8 @@ class VoiceProfile {
 
   Map<String, dynamic> toJson() {
     return {
+      'provider': provider,
+      if (voiceId != null) 'voice_id': voiceId,
       'description': description,
       'accent': accent,
       'tone': tone,

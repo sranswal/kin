@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'features/call/kin_call_page.dart';
+import 'features/call/minimized_call_banner.dart';
 import 'features/character/character_api.dart';
 import 'features/character_creation/character_creation_page.dart';
 import 'features/character_creation/character_preview_page.dart';
 import 'models/kin_character.dart';
+
 
 class KinApp extends StatelessWidget {
   const KinApp({super.key});
@@ -107,6 +109,7 @@ class _KinHomePageState extends State<KinHomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      bottomNavigationBar: const MinimizedCallBanner(),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class AgoraCallService {
   RtcEngine? _engine;
+  bool _isLeaving = false;
 
   bool _micEnabled = true;
 
@@ -30,7 +33,9 @@ class AgoraCallService {
     required void Function({required int uid, required int volume})
     onAudioVolume,
     required void Function(String message) onError,
+    void Function(String role, String text)? onTranscriptTurn,
   }) async {
+    _isLeaving = false;
     final hasMicPermission = await requestMicrophonePermission();
     debugPrint('[AGORA_CALL_SERVICE] join() called with appId=$appId, channel=$channel, uid=$uid, tokenLen=${token.length}, micPermission=$hasMicPermission');
     if (!hasMicPermission) {
@@ -55,6 +60,7 @@ class AgoraCallService {
     engine.registerEventHandler(
       RtcEngineEventHandler(
         onJoinChannelSuccess: (connection, elapsed) async {
+          if (_isLeaving) return;
           debugPrint(
             '[AGORA_CALL_SERVICE] CALLBACK onJoinChannelSuccess: '
             'channel=${connection.channelId} '
@@ -70,10 +76,13 @@ class AgoraCallService {
             debugPrint('[AGORA_CALL_SERVICE] setEnableSpeakerphone(true) inside onJoinChannelSuccess FAILED: $e\n$st');
           }
 
-          onJoined();
+          if (!_isLeaving) {
+            onJoined();
+          }
         },
 
         onUserJoined: (connection, remoteUid, elapsed) async {
+          if (_isLeaving) return;
           debugPrint(
             '[AGORA_CALL_SERVICE] CALLBACK onUserJoined: '
             'remoteUid=$remoteUid '
@@ -89,10 +98,13 @@ class AgoraCallService {
             debugPrint('[AGORA_CALL_SERVICE] muteRemoteAudioStream FAILED for remoteUid=$remoteUid: $e\n$st');
           }
 
-          onRemoteUserJoined(remoteUid);
+          if (!_isLeaving) {
+            onRemoteUserJoined(remoteUid);
+          }
         },
 
         onUserOffline: (connection, remoteUid, reason) {
+          if (_isLeaving) return;
           debugPrint(
             '[AGORA_CALL_SERVICE] CALLBACK onUserOffline: '
             'remoteUid=$remoteUid '
@@ -104,6 +116,7 @@ class AgoraCallService {
         },
 
         onConnectionStateChanged: (connection, state, reason) {
+          if (_isLeaving) return;
           debugPrint(
             '[AGORA_CALL_SERVICE] CALLBACK onConnectionStateChanged: '
             'channel=${connection.channelId} '
@@ -124,6 +137,7 @@ class AgoraCallService {
 
         onAudioVolumeIndication:
             (connection, speakers, speakerNumber, totalVolume) {
+              if (_isLeaving) return;
               for (final speaker in speakers) {
                 debugPrint(
                   '[AGORA_CALL_SERVICE] CALLBACK onAudioVolumeIndication: '
@@ -166,7 +180,43 @@ class AgoraCallService {
               );
             },
 
+        onStreamMessage: (connection, remoteUid, streamId, data, length, sentTs) {
+          if (_isLeaving) return;
+          try {
+            final raw = utf8.decode(data, allowMalformed: true);
+            debugPrint(
+              '[AGORA_CALL_SERVICE] CALLBACK onStreamMessage: '
+              'remoteUid=$remoteUid streamId=$streamId text=$raw',
+            );
+
+            // Agora conversational agent sends transcript events as JSON
+            String role = (remoteUid == uid || remoteUid == 0) ? 'user' : 'assistant';
+            String text = '';
+
+            try {
+              final parsed = jsonDecode(raw);
+              if (parsed is Map<String, dynamic>) {
+                if (parsed.containsKey('role')) {
+                  final r = parsed['role'].toString().toLowerCase();
+                  role = (r == 'user') ? 'user' : 'assistant';
+                }
+                text = (parsed['text'] ?? parsed['content'] ?? parsed['message'] ?? '').toString();
+              }
+            } catch (_) {
+              text = raw;
+            }
+
+            if (text.trim().isNotEmpty && !_isLeaving) {
+              debugPrint('[AGORA_CALL_SERVICE] Transcript turn recorded: [$role] $text');
+              onTranscriptTurn?.call(role, text.trim());
+            }
+          } catch (e) {
+            debugPrint('[AGORA_CALL_SERVICE] Error decoding stream message: $e');
+          }
+        },
+
         onError: (err, msg) {
+          if (_isLeaving) return;
           debugPrint('[AGORA_CALL_SERVICE] CALLBACK onError: code=$err, msg=$msg');
           onError('$err: $msg');
         },
@@ -233,8 +283,10 @@ class AgoraCallService {
   }
 
   Future<void> leave() async {
-    debugPrint('[AGORA_CALL_SERVICE] leave() called! _engine is ${_engine == null ? 'NULL' : 'ACTIVE'}. Caller stack trace:\n${StackTrace.current}');
+    debugPrint('[AGORA_CALL_SERVICE] leave() called! _engine is ${_engine == null ? 'NULL' : 'ACTIVE'}');
+    _isLeaving = true;
     final engine = _engine;
+    _engine = null;
 
     if (engine == null) {
       debugPrint('[AGORA_CALL_SERVICE] leave() aborted: _engine already null');
@@ -244,21 +296,20 @@ class AgoraCallService {
     try {
       debugPrint('[AGORA_CALL_SERVICE] Calling engine.leaveChannel()...');
       await engine.leaveChannel();
-      debugPrint('[AGORA_CALL_SERVICE] engine.leaveChannel() completed successfully.');
-    } catch (e, st) {
-      debugPrint('[AGORA_CALL_SERVICE] engine.leaveChannel() threw exception: $e\n$st');
+      debugPrint('[AGORA_CALL_SERVICE] engine.leaveChannel() completed.');
+    } catch (e) {
+      debugPrint('[AGORA_CALL_SERVICE] engine.leaveChannel() exception (handled): $e');
     }
 
     try {
       debugPrint('[AGORA_CALL_SERVICE] Calling engine.release()...');
       await engine.release();
-      debugPrint('[AGORA_CALL_SERVICE] engine.release() completed successfully.');
-    } catch (e, st) {
-      debugPrint('[AGORA_CALL_SERVICE] engine.release() threw exception: $e\n$st');
+      debugPrint('[AGORA_CALL_SERVICE] engine.release() completed.');
+    } catch (e) {
+      debugPrint('[AGORA_CALL_SERVICE] engine.release() exception (handled): $e');
     }
 
-    _engine = null;
     _micEnabled = true;
-    debugPrint('[AGORA_CALL_SERVICE] leave() cleanup finished.');
+    debugPrint('[AGORA_CALL_SERVICE] leave() cleanup finished cleanly.');
   }
 }

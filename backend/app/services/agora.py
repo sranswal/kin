@@ -16,6 +16,8 @@ class AgoraService:
         if not app_certificate:
             raise RuntimeError("AGORA_APP_CERTIFICATE is not configured.")
 
+        self.app_id = app_id
+        self.app_certificate = app_certificate
         self.client = Agora(
             area=Area.AP,
             app_id=app_id,
