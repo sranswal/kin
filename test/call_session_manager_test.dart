@@ -1,10 +1,22 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kin/features/call/agora_call_service.dart';
 import 'package:kin/features/call/call_session_manager.dart';
 import 'package:kin/features/call/call_sound_service.dart';
 import 'package:kin/features/call/minimized_call_banner.dart';
 import 'package:kin/models/kin_character.dart';
 
+class MockSlowAgoraService extends AgoraCallService {
+  final Completer<void> leaveCompleter = Completer<void>();
+  bool leaveCalled = false;
+
+  @override
+  Future<void> leave() async {
+    leaveCalled = true;
+    await leaveCompleter.future;
+  }
+}
 
 void main() {
   final testCharacter = KinCharacter(
@@ -26,7 +38,6 @@ void main() {
       triggers: [],
       boundaries: [],
     ),
-
     secrets: const [],
     voice: const VoiceProfile(
       provider: 'gemini',
@@ -40,7 +51,7 @@ void main() {
     state: const CharacterState(),
   );
 
-  group('CallSessionManager', () {
+  group('CallSessionManager - Audio Lifecycle & Teardown', () {
     test('initial state is idle', () {
       final manager = CallSessionManager.instance;
       expect(manager.status, equals(CallStatus.idle));
@@ -54,15 +65,131 @@ void main() {
       final manager = CallSessionManager.instance;
       manager.recordTranscriptTurn('user', 'Hello there');
       manager.recordTranscriptTurn('assistant', 'Hey! Welcome.');
-      // Should not throw and manages buffer internally
     });
 
-    test('endCall is idempotent and transitions without going to connecting', () async {
+    test('1. connecting starts the ringing sound', () async {
+      final manager = CallSessionManager.instance;
+      manager.resetForTesting();
+
+      manager.setStatusForTesting(CallStatus.connecting);
+
+      expect(manager.soundService.isPlayingConnecting, isTrue);
+      expect(manager.soundService.connectingPlayCount, equals(1));
+      manager.resetForTesting();
+    });
+
+    test('2. connecting -> active stops ringing and plays connected sound exactly once', () async {
+      final manager = CallSessionManager.instance;
+      manager.resetForTesting();
+
+      manager.setStatusForTesting(CallStatus.connecting);
+      expect(manager.soundService.isPlayingConnecting, isTrue);
+
+      manager.setStatusForTesting(CallStatus.active);
+      expect(manager.soundService.isPlayingConnecting, isFalse);
+      expect(manager.soundService.connectedPlayCount, equals(1));
+      manager.resetForTesting();
+    });
+
+    test('3. repeated active events do not replay the connected sound', () async {
+      final manager = CallSessionManager.instance;
+      manager.resetForTesting();
+
+      manager.setStatusForTesting(CallStatus.connecting);
+      manager.setStatusForTesting(CallStatus.active);
+      expect(manager.soundService.connectedPlayCount, equals(1));
+
+      // Attempt repeated active transition directly
+      manager.setStatusForTesting(CallStatus.active);
+      expect(manager.soundService.connectedPlayCount, equals(1));
+
+      // Cycle minimized -> active
+      manager.setStatusForTesting(CallStatus.minimized);
+      manager.setStatusForTesting(CallStatus.active);
+      expect(manager.soundService.connectedPlayCount, equals(1));
+      manager.resetForTesting();
+    });
+
+    test('4. active -> ending plays the end sound', () async {
       final manager = CallSessionManager.instance;
       manager.resetForTesting();
       manager.setStateForTesting(
         character: testCharacter,
         status: CallStatus.active,
+      );
+
+      await manager.endCall();
+      expect(manager.soundService.callEndedPlayCount, equals(1));
+      expect(manager.status, equals(CallStatus.idle));
+      manager.resetForTesting();
+    });
+
+    test('5. connecting -> ending also plays the end sound', () async {
+      final manager = CallSessionManager.instance;
+      manager.resetForTesting();
+      manager.setStateForTesting(
+        character: testCharacter,
+        status: CallStatus.connecting,
+      );
+
+      await manager.endCall();
+      expect(manager.soundService.callEndedPlayCount, equals(1));
+      expect(manager.soundService.isPlayingConnecting, isFalse);
+      expect(manager.status, equals(CallStatus.idle));
+      manager.resetForTesting();
+    });
+
+    test('6. minimized -> ending plays the end sound', () async {
+      final manager = CallSessionManager.instance;
+      manager.resetForTesting();
+      manager.setStateForTesting(
+        character: testCharacter,
+        status: CallStatus.minimized,
+      );
+
+      await manager.endCall();
+      expect(manager.soundService.callEndedPlayCount, equals(1));
+      expect(manager.status, equals(CallStatus.idle));
+      manager.resetForTesting();
+    });
+
+    test('7. end sound plays without waiting for Agora teardown', () async {
+      final manager = CallSessionManager.instance;
+      manager.resetForTesting();
+
+      final slowAgora = MockSlowAgoraService();
+      manager.callServiceForTesting = slowAgora;
+      manager.setStateForTesting(
+        character: testCharacter,
+        status: CallStatus.active,
+      );
+
+      final endFuture = manager.endCall();
+      await endFuture;
+
+      // End sound was already triggered immediately
+      expect(manager.soundService.callEndedPlayCount, equals(1));
+      // Local state is already idle
+      expect(manager.status, equals(CallStatus.idle));
+      // Agora leave was dispatched asynchronously and is still pending
+      expect(slowAgora.leaveCalled, isTrue);
+      expect(slowAgora.leaveCompleter.isCompleted, isFalse);
+
+      // Now complete the slow Agora teardown
+      slowAgora.leaveCompleter.complete();
+      manager.callServiceForTesting = AgoraCallService();
+      manager.resetForTesting();
+    });
+
+    test('8. existing call teardown behavior remains unchanged', () async {
+      final manager = CallSessionManager.instance;
+      manager.resetForTesting();
+      manager.recordTranscriptTurn('user', 'Hello');
+      manager.setStateForTesting(
+        character: testCharacter,
+        status: CallStatus.active,
+        seconds: 42,
+        characterSpeaking: true,
       );
 
       final statesObserved = <CallStatus>[];
@@ -71,15 +198,17 @@ void main() {
       }
       manager.addListener(listener);
 
-      // Call endCall
       await manager.endCall();
 
-      // Verify that connecting was NEVER observed during teardown
       expect(statesObserved.contains(CallStatus.connecting), isFalse);
       expect(statesObserved.contains(CallStatus.ending), isTrue);
       expect(manager.status, equals(CallStatus.idle));
+      expect(manager.activeCharacter, isNull);
+      expect(manager.currentSession, isNull);
+      expect(manager.callSeconds, equals(0));
+      expect(manager.characterSpeaking, isFalse);
 
-      // Second call to endCall should be a safe no-op
+      // Idempotent secondary call
       await manager.endCall();
       expect(manager.status, equals(CallStatus.idle));
 
@@ -107,6 +236,7 @@ void main() {
       final soundService = CallSoundService.noop();
       await soundService.playConnecting();
       await soundService.stopConnecting();
+      await soundService.playConnected();
       await soundService.playCallEnded();
       await soundService.stopAll();
       soundService.dispose();
@@ -163,5 +293,4 @@ void main() {
       expect(find.byType(InkWell), findsNothing);
     });
   });
-
 }

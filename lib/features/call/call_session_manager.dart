@@ -57,9 +57,15 @@ class CallSessionManager extends ChangeNotifier {
   }
 
   @visibleForTesting
+  void setStatusForTesting(CallStatus status, {String? reason}) {
+    _setStatus(status, reason: reason);
+  }
+
+  @visibleForTesting
   void resetForTesting() {
     _stopCallTimer();
     _soundService.stopAll();
+    _soundService = CallSoundService();
     _status = CallStatus.idle;
     _activeCharacter = null;
     _currentSession = null;
@@ -69,6 +75,7 @@ class CallSessionManager extends ChangeNotifier {
     _characterSpeaking = false;
     _userSpeaking = false;
     _errorMessage = null;
+    _hasPlayedConnectedSound = false;
     notifyListeners();
   }
 
@@ -88,6 +95,9 @@ class CallSessionManager extends ChangeNotifier {
 
   Timer? _callTimer;
   int _callSeconds = 0;
+
+  bool _hasPlayedConnectedSound = false;
+  bool get hasPlayedConnectedSound => _hasPlayedConnectedSound;
 
   final List<Map<String, String>> _transcriptBuffer = [];
 
@@ -151,12 +161,19 @@ class CallSessionManager extends ChangeNotifier {
         break;
       case CallStatus.active:
         _soundService.stopConnecting();
+        if (!_hasPlayedConnectedSound) {
+          _hasPlayedConnectedSound = true;
+          _soundService.playConnected();
+        }
         break;
       case CallStatus.ending:
+        _soundService.stopConnecting();
         _soundService.playCallEnded();
         break;
       case CallStatus.ended:
       case CallStatus.idle:
+        _soundService.stopConnecting();
+        break;
       case CallStatus.error:
         _soundService.stopAll();
         break;
@@ -194,6 +211,7 @@ class CallSessionManager extends ChangeNotifier {
     _characterSpeaking = false;
     _userSpeaking = false;
     _micEnabled = true;
+    _hasPlayedConnectedSound = false;
     _transcriptBuffer.clear();
 
     _setStatus(CallStatus.connecting);
@@ -365,13 +383,17 @@ class CallSessionManager extends ChangeNotifier {
     final session = _currentSession;
     final turns = List<Map<String, String>>.from(_transcriptBuffer);
 
+    // Agora leave is performed asynchronously so local end sound and UI teardown
+    // never block or wait on Agora RTC engine or callbacks.
     debugPrint('[AGORA] leave requested');
-    try {
-      await _callService.leave();
-    } catch (e) {
-      debugPrint('[AGORA] leave error: $e');
-    }
-    debugPrint('[AGORA] leave completed');
+    unawaited(() async {
+      try {
+        await _callService.leave();
+      } catch (e) {
+        debugPrint('[AGORA] leave error: $e');
+      }
+      debugPrint('[AGORA] leave completed');
+    }());
 
     _setStatus(CallStatus.ended);
     _setStatus(CallStatus.idle);
