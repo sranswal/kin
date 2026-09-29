@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../../app.dart';
+import '../../core/services/preferences_service.dart';
 import '../../core/theme/kin_brand.dart';
 import '../character_creation/character_creation_page.dart';
 
 class OnboardingPage extends StatefulWidget {
-  const OnboardingPage({super.key});
+  final bool isInitialLaunch;
+
+  const OnboardingPage({
+    super.key,
+    this.isInitialLaunch = false,
+  });
 
   @override
   State<OnboardingPage> createState() => _OnboardingPageState();
@@ -17,21 +24,21 @@ class _OnboardingPageState extends State<OnboardingPage> {
   final List<Map<String, String>> _steps = [
     {
       'title': 'Imagine Anyone',
-      'subtitle': 'A sarcastic roommate, a thoughtful teacher, or an adventurous storyteller. You define who they are.',
+      'subtitle':
+          'A sarcastic roommate, a thoughtful mentor, or an adventurous storyteller. You define their soul and boundaries.',
       'badge': 'Imagine',
-      'icon': 'psychology_rounded',
     },
     {
       'title': 'Voice-First Creation',
-      'subtitle': 'No lengthy questionnaires. Just describe them naturally with your voice—their tone, personality, languages, and boundaries.',
+      'subtitle':
+          'No rigid forms or generic bots. Describe who they are naturally using your voice—their accent, habits, and secrets.',
       'badge': 'Create',
-      'icon': 'mic_rounded',
     },
     {
       'title': 'Real Calls & True Memory',
-      'subtitle': 'Speak in real-time. Your KIN remembers your life, reacts emotionally, switches languages, and evolves your relationship.',
+      'subtitle':
+          'Have real-time voice calls. Your KIN remembers your shared history, reacts with genuine emotion, and evolves over time.',
       'badge': 'Meet & Evolve',
-      'icon': 'phone_in_talk_rounded',
     },
   ];
 
@@ -41,13 +48,26 @@ class _OnboardingPageState extends State<OnboardingPage> {
     super.dispose();
   }
 
-  void _finishOnboarding({bool openCreation = false}) {
+  Future<void> _finishOnboarding({bool openCreation = false}) async {
+    await PreferencesService.setOnboardingCompleted(true);
+    if (!mounted) return;
+
     if (openCreation) {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const CharacterCreationPage()),
+        MaterialPageRoute(
+          builder: (_) => const CharacterCreationPage(),
+        ),
       );
     } else {
-      Navigator.of(context).pop();
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      } else {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => const KinHomePage(),
+          ),
+        );
+      }
     }
   }
 
@@ -58,32 +78,27 @@ class _OnboardingPageState extends State<OnboardingPage> {
       body: SafeArea(
         child: Column(
           children: [
-            // Top Bar with Skip
+            // Top Bar with KinWordmark and Skip
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Image.asset(
-                    KinBrand.primaryLogo,
-                    height: 32,
-                    errorBuilder: (context, error, stackTrace) => const Text(
-                      'KIN',
-                      style: TextStyle(
-                        fontFamily: KinBrand.fontFamily,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: KinBrand.seashell,
-                      ),
-                    ),
+                  const KinWordmark(
+                    symbolSize: 26,
+                    fontSize: 20,
                   ),
                   TextButton(
                     onPressed: () => _finishOnboarding(openCreation: false),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      minimumSize: const Size(44, 44),
+                    ),
                     child: Text(
                       'Skip',
                       style: TextStyle(
                         fontFamily: KinBrand.fontFamily,
-                        color: Colors.white.withValues(alpha: 0.5),
+                        color: Colors.white.withValues(alpha: 0.6),
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
                       ),
@@ -101,15 +116,17 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 onPageChanged: (idx) => setState(() => _currentPage = idx),
                 itemBuilder: (context, index) {
                   final step = _steps[index];
-                  return Padding(
-                    padding: const EdgeInsets.all(24.0),
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
+                        const SizedBox(height: 20),
+
                         // Glow Icon Container
                         Container(
-                          width: 110,
-                          height: 110,
+                          width: 104,
+                          height: 104,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             gradient: KinBrand.primaryGradient,
@@ -128,7 +145,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                                     ? Icons.mic_rounded
                                     : Icons.phone_in_talk_rounded,
                             color: Colors.white,
-                            size: 54,
+                            size: 48,
                           ),
                         ),
 
@@ -149,7 +166,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: KinBrand.coralRose,
-                              letterSpacing: 0.5,
+                              letterSpacing: 0.6,
                             ),
                           ),
                         ),
@@ -172,23 +189,26 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         const SizedBox(height: 14),
 
                         // Subtitle
-                        Text(
-                          step['subtitle']!,
-                          textAlign: TextAlign.center,
-                          style: KinBrand.bodyMedium.copyWith(
-                            color: Colors.white.withValues(alpha: 0.65),
-                            fontSize: 15,
-                            height: 1.5,
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 420),
+                          child: Text(
+                            step['subtitle']!,
+                            textAlign: TextAlign.center,
+                            style: KinBrand.bodyMedium.copyWith(
+                              color: Colors.white.withValues(alpha: 0.68),
+                              fontSize: 15,
+                              height: 1.5,
+                            ),
                           ),
                         ),
 
                         if (index == 0) ...[
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 28),
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
                             child: Image.asset(
                               KinBrand.featuresBanner,
-                              height: 38,
+                              height: 44,
                               fit: BoxFit.contain,
                               errorBuilder: (context, error, stackTrace) =>
                                   const SizedBox.shrink(),
@@ -221,49 +241,55 @@ class _OnboardingPageState extends State<OnboardingPage> {
               ),
             ),
 
-            const SizedBox(height: 32),
+            const SizedBox(height: 28),
 
             // Bottom Actions
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              child: Column(
-                children: [
-                  SizedBox(
-                    width: double.infinity,
-                    child: KinPrimaryButton(
-                      label: _currentPage < _steps.length - 1
-                          ? 'Continue'
-                          : 'Create Your First KIN',
-                      height: 52,
-                      borderRadius: 14,
-                      onPressed: () {
-                        if (_currentPage < _steps.length - 1) {
-                          _pageController.nextPage(
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeInOut,
-                          );
-                        } else {
-                          _finishOnboarding(openCreation: true);
-                        }
-                      },
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  TextButton(
-                    onPressed: () => _finishOnboarding(openCreation: false),
-                    child: const Text(
-                      'Meet Demonstration Characters',
-                      style: TextStyle(
-                        fontFamily: KinBrand.fontFamily,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white54,
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      child: KinPrimaryButton(
+                        label: _currentPage < _steps.length - 1
+                            ? 'Continue'
+                            : 'Create Your First KIN',
+                        height: 52,
+                        borderRadius: 14,
+                        onPressed: () {
+                          if (_currentPage < _steps.length - 1) {
+                            _pageController.nextPage(
+                              duration: const Duration(milliseconds: 300),
+                              curve: Curves.easeInOut,
+                            );
+                          } else {
+                            _finishOnboarding(openCreation: true);
+                          }
+                        },
                       ),
                     ),
-                  ),
-                ],
+
+                    const SizedBox(height: 12),
+
+                    TextButton(
+                      onPressed: () => _finishOnboarding(openCreation: false),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(44, 44),
+                      ),
+                      child: const Text(
+                        'Meet Demonstration Characters',
+                        style: TextStyle(
+                          fontFamily: KinBrand.fontFamily,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white54,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],

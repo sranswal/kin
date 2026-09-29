@@ -7,10 +7,7 @@ import '../../models/kin_character.dart';
 class CharacterPreviewPage extends StatefulWidget {
   final KinCharacter character;
 
-  const CharacterPreviewPage({
-    super.key,
-    required this.character,
-  });
+  const CharacterPreviewPage({super.key, required this.character});
 
   @override
   State<CharacterPreviewPage> createState() => _CharacterPreviewPageState();
@@ -99,7 +96,10 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: Colors.white54),
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -216,7 +216,8 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                   label: 'Backstory & Life Experience',
                   controller: backstoryController,
                   maxLines: 3,
-                  hintText: 'Describe their background, daily life, and history.',
+                  hintText:
+                      'Describe their background, daily life, and history.',
                 ),
                 const SizedBox(height: 14),
                 _EditTextField(
@@ -355,498 +356,502 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1000),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 32,
-                vertical: 28,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Header
-                  Row(
-                    children: [
-                      IconButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.arrow_back_rounded),
-                      ),
-                      const Spacer(),
-                      Image.asset(
-                        KinBrand.primaryLogo,
-                        height: 28,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const Text(
-                          'KIN',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 4,
-                            color: KinBrand.seashell,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        tooltip: 'Move to Bin',
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          color: Colors.white54,
-                        ),
-                        onPressed: _handleDeleteCharacter,
-                      ),
-                      const SizedBox(width: 8),
-                      TextButton.icon(
-                        onPressed: _openEditDialog,
-                        icon: const Icon(Icons.tune_rounded, size: 16),
-                        label: const Text('Edit Persona'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: KinBrand.seashell,
-                          backgroundColor: Colors.white.withValues(alpha: 0.06),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(100),
-                            side: const BorderSide(color: KinBrand.border),
-                          ),
-                        ),
-                      ),
-                    ],
+            child: Column(
+              children: [
+                AppBar(
+                  backgroundColor: KinBrand.bgDark,
+                  elevation: 0,
+                  leading: IconButton(
+                    icon: const Icon(
+                      Icons.arrow_back_rounded,
+                      color: Colors.white70,
+                    ),
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
-
-                  const SizedBox(height: 36),
-
-                  // Character Identity Header
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Avatar with gradient border
-                      Container(
-                        width: 100,
-                        height: 100,
-                        padding: const EdgeInsets.all(3),
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: KinBrand.primaryGradient,
+                  actions: [
+                    TextButton.icon(
+                      onPressed: _openEditDialog,
+                      icon: const Icon(Icons.tune_rounded, size: 16),
+                      label: const Text('Edit Persona'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: KinBrand.seashell,
+                        backgroundColor: Colors.white.withValues(alpha: 0.06),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
                         ),
-                        child: Container(
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Color(0xFF1E1E26),
-                          ),
-                          child: Center(
-                            child: Text(
-                              _character.name.isNotEmpty
-                                  ? _character.name[0].toUpperCase()
-                                  : '?',
-                              style: const TextStyle(
-                                color: KinBrand.seashell,
-                                fontSize: 40,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(100),
+                          side: const BorderSide(color: KinBrand.border),
                         ),
                       ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: 'Move to Bin',
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: Colors.white54,
+                      ),
+                      onPressed: _handleDeleteCharacter,
+                    ),
 
-                      const SizedBox(width: 24),
-
-                      Expanded(
-                        child: Column(
+                    const SizedBox(width: 20),
+                  ],
+                  title: const KinWordmark(symbolSize: 26, fontSize: 18),
+                  centerTitle: false,
+                ),
+                // Header
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 32,
+                      vertical: 28,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Character Identity Header
+                        Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Character Studio',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: KinBrand.coral,
-                                letterSpacing: 0.5,
+                            // Avatar with gradient border
+                            Container(
+                              width: 100,
+                              height: 100,
+                              padding: const EdgeInsets.all(3),
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: KinBrand.primaryGradient,
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _character.name,
-                              style: const TextStyle(
-                                fontSize: 40,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -1.2,
-                                color: KinBrand.seashell,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              [
-                                if (_character.age != null)
-                                  '${_character.age}',
-                                _character.role,
-                              ].join(' · '),
-                              style: const TextStyle(
-                                fontSize: 16,
-                                color: Colors.white60,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 36),
-
-                  // Relationship State & Connection Card
-                  FutureBuilder<Map<String, dynamic>?>(
-                    future: _relationshipFuture,
-                    builder: (context, snapshot) {
-                      final relData = snapshot.data;
-                      final connectionLevel =
-                          relData?['connection_level'] as String? ??
-                              'New Acquaintance';
-                      final trust =
-                          (relData?['trust'] as num?)?.toInt() ?? 20;
-                      final familiarity =
-                          (relData?['familiarity'] as num?)?.toInt() ?? 10;
-                      final affection =
-                          (relData?['affection'] as num?)?.toInt() ?? 15;
-                      final respect =
-                          (relData?['respect'] as num?)?.toInt() ?? 30;
-                      final tension =
-                          (relData?['tension'] as num?)?.toInt() ?? 0;
-                      final rawMilestones =
-                          relData?['milestones'] as List<dynamic>?;
-                      final milestones = rawMilestones
-                              ?.map((e) => e.toString())
-                              .toList() ??
-                          [];
-
-                      return Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(22),
-                        decoration: BoxDecoration(
-                          color: KinBrand.cardDark,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: KinBrand.border),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.favorite_rounded,
-                                  size: 18,
-                                  color: Color(0xFFFF5252),
+                              child: Container(
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Color(0xFF1E1E26),
                                 ),
-                                const SizedBox(width: 8),
-                                const Text(
-                                  'Relationship & Connection',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                    color: KinBrand.seashell,
-                                  ),
-                                ),
-                                const Spacer(),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: _getConnectionBadgeColor(
-                                      connectionLevel,
-                                    ).withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(100),
-                                    border: Border.all(
-                                      color: _getConnectionBadgeColor(
-                                        connectionLevel,
-                                      ).withValues(alpha: 0.4),
-                                    ),
-                                  ),
+                                child: Center(
                                   child: Text(
-                                    connectionLevel,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: _getConnectionBadgeColor(
-                                        connectionLevel,
-                                      ),
+                                    _character.name.isNotEmpty
+                                        ? _character.name[0].toUpperCase()
+                                        : '?',
+                                    style: const TextStyle(
+                                      color: KinBrand.seashell,
+                                      fontSize: 40,
+                                      fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
-                            const SizedBox(height: 20),
-                            _MetricProgressBar(
-                              label: 'Trust',
-                              description: _describeTrust(trust),
-                              value: trust,
-                              accentColor: const Color(0xFF4CAF50),
-                            ),
-                            const SizedBox(height: 14),
-                            _MetricProgressBar(
-                              label: 'Familiarity',
-                              description: _describeFamiliarity(familiarity),
-                              value: familiarity,
-                              accentColor: const Color(0xFF2196F3),
-                            ),
-                            const SizedBox(height: 14),
-                            _MetricProgressBar(
-                              label: 'Affection',
-                              description: _describeAffection(affection),
-                              value: affection,
-                              accentColor: const Color(0xFFE91E63),
-                            ),
-                            const SizedBox(height: 14),
-                            _MetricProgressBar(
-                              label: 'Respect',
-                              description: _describeRespect(respect),
-                              value: respect,
-                              accentColor: const Color(0xFFFFB300),
-                            ),
-                            const SizedBox(height: 14),
-                            _MetricProgressBar(
-                              label: 'Tension',
-                              description: _describeTension(tension),
-                              value: tension,
-                              accentColor: tension > 30
-                                  ? const Color(0xFFFF5722)
-                                  : Colors.white38,
-                            ),
-                            if (milestones.isNotEmpty) ...[
-                              const SizedBox(height: 20),
-                              const Divider(color: KinBrand.border),
-                              const SizedBox(height: 12),
-                              const Row(
+
+                            const SizedBox(width: 24),
+
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Icon(
-                                    Icons.stars_rounded,
-                                    size: 16,
-                                    color: KinBrand.coral,
-                                  ),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'Milestones Reached',
+                                  const Text(
+                                    'Character Studio',
                                     style: TextStyle(
                                       fontSize: 13,
-                                      color: KinBrand.seashell,
                                       fontWeight: FontWeight.w600,
+                                      color: KinBrand.coral,
+                                      letterSpacing: 0.5,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _character.name,
+                                    style: const TextStyle(
+                                      fontSize: 40,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -1.2,
+                                      color: KinBrand.seashell,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    [
+                                      if (_character.age != null)
+                                        '${_character.age}',
+                                      _character.role,
+                                    ].join(' · '),
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      color: Colors.white60,
                                     ),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 10),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: milestones
-                                    .map(
-                                      (m) => Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 6,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: KinBrand.coral
-                                              .withValues(alpha: 0.1),
-                                          borderRadius:
-                                              BorderRadius.circular(8),
-                                          border: Border.all(
-                                            color: KinBrand.coral
-                                                .withValues(alpha: 0.25),
-                                          ),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            const Icon(
-                                              Icons.star_rounded,
-                                              size: 13,
-                                              color: KinBrand.coral,
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              m,
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w500,
-                                                color: KinBrand.seashell,
-                                              ),
-                                            ),
-                                          ],
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 36),
+
+                        // Relationship State & Connection Card
+                        FutureBuilder<Map<String, dynamic>?>(
+                          future: _relationshipFuture,
+                          builder: (context, snapshot) {
+                            final relData = snapshot.data;
+                            final connectionLevel =
+                                relData?['connection_level'] as String? ??
+                                'New Acquaintance';
+                            final trust =
+                                (relData?['trust'] as num?)?.toInt() ?? 20;
+                            final familiarity =
+                                (relData?['familiarity'] as num?)?.toInt() ??
+                                10;
+                            final affection =
+                                (relData?['affection'] as num?)?.toInt() ?? 15;
+                            final respect =
+                                (relData?['respect'] as num?)?.toInt() ?? 30;
+                            final tension =
+                                (relData?['tension'] as num?)?.toInt() ?? 0;
+                            final rawMilestones =
+                                relData?['milestones'] as List<dynamic>?;
+                            final milestones =
+                                rawMilestones
+                                    ?.map((e) => e.toString())
+                                    .toList() ??
+                                [];
+
+                            return Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(22),
+                              decoration: BoxDecoration(
+                                color: KinBrand.cardDark,
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: KinBrand.border),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.favorite_rounded,
+                                        size: 18,
+                                        color: Color(0xFFFF5252),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      const Text(
+                                        'Relationship & Connection',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                          color: KinBrand.seashell,
                                         ),
                                       ),
-                                    )
-                                    .toList(),
-                              ),
-                            ],
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Persistent Memories Section
-                  _buildMemoriesSection(),
-
-                  const SizedBox(height: 28),
-
-                  // Personality
-                  const Text(
-                    'Personality',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white54,
-                    ),
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: _character.personality.traits
-                        .map(
-                          (trait) => _Tag(label: trait),
-                        )
-                        .toList(),
-                  ),
-
-                  const SizedBox(height: 28),
-
-                  // Voice + languages
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: _InfoCard(
-                          title: 'Voice Style',
-                          icon: Icons.graphic_eq_rounded,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _character.voice.tone,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: KinBrand.seashell,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                _character.voice.description,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  height: 1.5,
-                                  color: Colors.white54,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: _InfoCard(
-                          title: 'Languages',
-                          icon: Icons.translate_rounded,
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: _character.languages
-                                .map(
-                                  (language) => _Tag(
-                                    label: language,
-                                    compact: true,
+                                      const Spacer(),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: _getConnectionBadgeColor(
+                                            connectionLevel,
+                                          ).withValues(alpha: 0.15),
+                                          borderRadius: BorderRadius.circular(
+                                            100,
+                                          ),
+                                          border: Border.all(
+                                            color: _getConnectionBadgeColor(
+                                              connectionLevel,
+                                            ).withValues(alpha: 0.4),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          connectionLevel,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: _getConnectionBadgeColor(
+                                              connectionLevel,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                )
-                                .toList(),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 44),
-
-                  // Primary Call CTA
-                  AnimatedBuilder(
-                    animation: CallSessionManager.instance,
-                    builder: (context, _) {
-                      final isOnCallWithCharacter = CallSessionManager.instance
-                          .isCharacterOnCall(_character.id);
-
-                      return Container(
-                        width: double.infinity,
-                        height: 58,
-                        decoration: BoxDecoration(
-                          gradient: isOnCallWithCharacter
-                              ? null
-                              : KinBrand.primaryGradient,
-                          color: isOnCallWithCharacter
-                              ? const Color(0xFF2E7D32)
-                              : null,
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: (isOnCallWithCharacter
-                                      ? const Color(0xFF2E7D32)
-                                      : KinBrand.coral)
-                                  .withValues(alpha: 0.3),
-                              blurRadius: 16,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: ElevatedButton.icon(
-                          onPressed: () async {
-                            try {
-                              await CharacterApi().saveCharacter(_character);
-                            } catch (e) {
-                              debugPrint('Character save error: $e');
-                            }
-
-                            if (!context.mounted) return;
-
-                            await CallSessionManager.instance.initiateCall(
-                              context,
-                              _character,
+                                  const SizedBox(height: 20),
+                                  _MetricProgressBar(
+                                    label: 'Trust',
+                                    description: _describeTrust(trust),
+                                    value: trust,
+                                    accentColor: const Color(0xFF4CAF50),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  _MetricProgressBar(
+                                    label: 'Familiarity',
+                                    description: _describeFamiliarity(
+                                      familiarity,
+                                    ),
+                                    value: familiarity,
+                                    accentColor: const Color(0xFF2196F3),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  _MetricProgressBar(
+                                    label: 'Affection',
+                                    description: _describeAffection(affection),
+                                    value: affection,
+                                    accentColor: const Color(0xFFE91E63),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  _MetricProgressBar(
+                                    label: 'Respect',
+                                    description: _describeRespect(respect),
+                                    value: respect,
+                                    accentColor: const Color(0xFFFFB300),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  _MetricProgressBar(
+                                    label: 'Tension',
+                                    description: _describeTension(tension),
+                                    value: tension,
+                                    accentColor: tension > 30
+                                        ? const Color(0xFFFF5722)
+                                        : Colors.white38,
+                                  ),
+                                  if (milestones.isNotEmpty) ...[
+                                    const SizedBox(height: 20),
+                                    const Divider(color: KinBrand.border),
+                                    const SizedBox(height: 12),
+                                    const Row(
+                                      children: [
+                                        Icon(
+                                          Icons.stars_rounded,
+                                          size: 16,
+                                          color: KinBrand.coral,
+                                        ),
+                                        SizedBox(width: 6),
+                                        Text(
+                                          'Milestones Reached',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: KinBrand.seashell,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: milestones
+                                          .map(
+                                            (m) => Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                    vertical: 6,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: KinBrand.coral
+                                                    .withValues(alpha: 0.1),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                                border: Border.all(
+                                                  color: KinBrand.coral
+                                                      .withValues(alpha: 0.25),
+                                                ),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(
+                                                    Icons.star_rounded,
+                                                    size: 13,
+                                                    color: KinBrand.coral,
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    m,
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      color: KinBrand.seashell,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          )
+                                          .toList(),
+                                    ),
+                                  ],
+                                ],
+                              ),
                             );
                           },
-                          icon: Icon(
-                            isOnCallWithCharacter
-                                ? Icons.phone_in_talk_rounded
-                                : Icons.call_rounded,
-                            color: Colors.white,
-                          ),
-                          label: Text(
-                            isOnCallWithCharacter
-                                ? 'On call with ${_character.name} • Return to Call'
-                                : 'Talk to ${_character.name}',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
+                        ),
+
+                        const SizedBox(height: 24),
+
+                        // Persistent Memories Section
+                        _buildMemoriesSection(),
+
+                        const SizedBox(height: 28),
+
+                        // Personality
+                        const Text(
+                          'Personality',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white54,
                           ),
                         ),
-                      );
-                    },
+
+                        const SizedBox(height: 14),
+
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: _character.personality.traits
+                              .map((trait) => _Tag(label: trait))
+                              .toList(),
+                        ),
+
+                        const SizedBox(height: 28),
+
+                        // Voice + languages
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: _InfoCard(
+                                title: 'Voice Style',
+                                icon: Icons.graphic_eq_rounded,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _character.voice.tone,
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                        color: KinBrand.seashell,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      _character.voice.description,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        height: 1.5,
+                                        color: Colors.white54,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: _InfoCard(
+                                title: 'Languages',
+                                icon: Icons.translate_rounded,
+                                child: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: _character.languages
+                                      .map(
+                                        (language) => _Tag(
+                                          label: language,
+                                          compact: true,
+                                        ),
+                                      )
+                                      .toList(),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 44),
+
+                        // Primary Call CTA
+                        AnimatedBuilder(
+                          animation: CallSessionManager.instance,
+                          builder: (context, _) {
+                            final isOnCallWithCharacter = CallSessionManager
+                                .instance
+                                .isCharacterOnCall(_character.id);
+
+                            return Container(
+                              width: double.infinity,
+                              height: 58,
+                              decoration: BoxDecoration(
+                                gradient: isOnCallWithCharacter
+                                    ? null
+                                    : KinBrand.primaryGradient,
+                                color: isOnCallWithCharacter
+                                    ? const Color(0xFF2E7D32)
+                                    : null,
+                                borderRadius: BorderRadius.circular(16),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color:
+                                        (isOnCallWithCharacter
+                                                ? const Color(0xFF2E7D32)
+                                                : KinBrand.coral)
+                                            .withValues(alpha: 0.3),
+                                    blurRadius: 16,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: ElevatedButton.icon(
+                                onPressed: () async {
+                                  try {
+                                    await CharacterApi().saveCharacter(
+                                      _character,
+                                    );
+                                  } catch (e) {
+                                    debugPrint('Character save error: $e');
+                                  }
+
+                                  if (!context.mounted) return;
+
+                                  await CallSessionManager.instance
+                                      .initiateCall(context, _character);
+                                },
+                                icon: Icon(
+                                  isOnCallWithCharacter
+                                      ? Icons.phone_in_talk_rounded
+                                      : Icons.call_rounded,
+                                  color: Colors.white,
+                                ),
+                                label: Text(
+                                  isOnCallWithCharacter
+                                      ? 'On call with ${_character.name} • Return to Call'
+                                      : 'Talk to ${_character.name}',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.transparent,
+                                  shadowColor: Colors.transparent,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1082,10 +1087,7 @@ class _MetricProgressBar extends StatelessWidget {
           const SizedBox(height: 3),
           Text(
             description,
-            style: const TextStyle(
-              fontSize: 12,
-              color: Colors.white60,
-            ),
+            style: const TextStyle(fontSize: 12, color: Colors.white60),
           ),
           const SizedBox(height: 7),
           ClipRRect(
@@ -1166,10 +1168,7 @@ class _Tag extends StatelessWidget {
   final String label;
   final bool compact;
 
-  const _Tag({
-    required this.label,
-    this.compact = false,
-  });
+  const _Tag({required this.label, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1185,10 +1184,7 @@ class _Tag extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(
-          fontSize: compact ? 13 : 14,
-          color: KinBrand.seashell,
-        ),
+        style: TextStyle(fontSize: compact ? 13 : 14, color: KinBrand.seashell),
       ),
     );
   }
@@ -1219,11 +1215,7 @@ class _InfoCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                icon,
-                size: 18,
-                color: KinBrand.coral,
-              ),
+              Icon(icon, size: 18, color: KinBrand.coral),
               const SizedBox(width: 8),
               Text(
                 title,

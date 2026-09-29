@@ -48,17 +48,18 @@ class KinBrand {
   static const String tagline = 'Imagine them. Bring them to life.';
 
   // Standardized Brand Asset Paths
-  static const String primaryLogo = 'assets/branding/primary_logo.png';
-  static const String appIcon = 'assets/branding/icon.png';
-  static const String appIconDark = 'assets/branding/icon_dark.png';
-  static const String wordmark = 'assets/branding/icon_wordmark.png';
-  static const String iconWordmark = 'assets/branding/icon_wordmark.png'; // alias
-  static const String taglineImage = 'assets/branding/tagline.png';
-  static const String featuresBanner = 'assets/branding/features.png';
-  static const String symbolSvg = 'assets/branding/kin-symbol.svg';
+  static const String primaryLogo = 'assets/images/primary_logo.png';
+  static const String appIcon = 'assets/images/icon.png';
+  static const String wordmark = 'assets/images/icon_wordmark.png';
+  static const String taglineImage = 'assets/images/tagline.png';
+  static const String featuresBanner = 'assets/images/features.png';
+  static const String symbolSvg = 'assets/images/kin-symbol.svg';
 
   // Asset Widget Helpers
-  static Widget featuresBannerWidget({double? height, BoxFit fit = BoxFit.contain}) {
+  static Widget featuresBannerWidget({
+    double? height,
+    BoxFit fit = BoxFit.contain,
+  }) {
     return Image.asset(
       featuresBanner,
       height: height,
@@ -67,7 +68,11 @@ class KinBrand {
     );
   }
 
-  static Widget wordmarkWidget({double? height, double? width, BoxFit fit = BoxFit.contain}) {
+  static Widget wordmarkWidget({
+    double? height,
+    double? width,
+    BoxFit fit = BoxFit.contain,
+  }) {
     return Image.asset(
       wordmark,
       height: height,
@@ -77,7 +82,11 @@ class KinBrand {
     );
   }
 
-  static Widget primaryLogoWidget({double? height, double? width, BoxFit fit = BoxFit.contain}) {
+  static Widget primaryLogoWidget({
+    double? height,
+    double? width,
+    BoxFit fit = BoxFit.contain,
+  }) {
     return Image.asset(
       primaryLogo,
       height: height,
@@ -119,49 +128,49 @@ class KinBrand {
     'Segoe UI',
     'Roboto',
     'Arial',
-    'sans-serif'
+    'sans-serif',
   ];
 
   static TextStyle get displayLarge => GoogleFonts.poppins(
-        fontSize: 32,
-        fontWeight: FontWeight.w700,
-        color: seashell,
-        letterSpacing: -0.8,
-      );
+    fontSize: 32,
+    fontWeight: FontWeight.w700,
+    color: seashell,
+    letterSpacing: -0.8,
+  );
 
   static TextStyle get titleLarge => GoogleFonts.poppins(
-        fontSize: 22,
-        fontWeight: FontWeight.w600,
-        color: seashell,
-        letterSpacing: -0.4,
-      );
+    fontSize: 22,
+    fontWeight: FontWeight.w600,
+    color: seashell,
+    letterSpacing: -0.4,
+  );
 
   static TextStyle get titleMedium => GoogleFonts.poppins(
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
-        color: seashell,
-      );
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+    color: seashell,
+  );
 
   static TextStyle get bodyMedium => GoogleFonts.poppins(
-        fontSize: 14,
-        fontWeight: FontWeight.w400,
-        color: Colors.white70,
-        height: 1.5,
-      );
+    fontSize: 14,
+    fontWeight: FontWeight.w400,
+    color: Colors.white70,
+    height: 1.5,
+  );
 
   static TextStyle get bodySmall => GoogleFonts.poppins(
-        fontSize: 12,
-        fontWeight: FontWeight.w400,
-        color: Colors.white54,
-        height: 1.4,
-      );
+    fontSize: 12,
+    fontWeight: FontWeight.w400,
+    color: Colors.white54,
+    height: 1.4,
+  );
 
   static TextStyle get labelSmall => GoogleFonts.poppins(
-        fontSize: 11,
-        fontWeight: FontWeight.w500,
-        color: Colors.white38,
-        letterSpacing: 0.3,
-      );
+    fontSize: 11,
+    fontWeight: FontWeight.w500,
+    color: Colors.white38,
+    letterSpacing: 0.3,
+  );
 
   // Dark Theme (Primary Cinematic Experience)
   static ThemeData get darkThemeData {
@@ -209,10 +218,7 @@ class KinBrand {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: cardSurface,
-        contentTextStyle: GoogleFonts.poppins(
-          color: seashell,
-          fontSize: 14,
-        ),
+        contentTextStyle: GoogleFonts.poppins(color: seashell, fontSize: 14),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: const BorderSide(color: border, width: 0.8),
@@ -268,13 +274,8 @@ class KinBrand {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: textDark,
-        contentTextStyle: GoogleFonts.poppins(
-          color: seashell,
-          fontSize: 14,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        contentTextStyle: GoogleFonts.poppins(color: seashell, fontSize: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -385,7 +386,12 @@ class KinSymbolPainter extends CustomPainter {
     // 1. Outer Speech Bubble Silhouette with Organic Curve & Tail
     final outerPaint = Paint()
       ..shader = const LinearGradient(
-        colors: [KinBrand.coral, KinBrand.coralRose, KinBrand.fuchsia, KinBrand.violet],
+        colors: [
+          KinBrand.coral,
+          KinBrand.coralRose,
+          KinBrand.fuchsia,
+          KinBrand.violet,
+        ],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ).createShader(rect512);
@@ -472,11 +478,7 @@ class KinSymbol extends StatelessWidget {
   final double size;
   final bool darkInner;
 
-  const KinSymbol({
-    super.key,
-    this.size = 32,
-    this.darkInner = false,
-  });
+  const KinSymbol({super.key, this.size = 32, this.darkInner = false});
 
   @override
   Widget build(BuildContext context) {
@@ -511,16 +513,18 @@ class KinWordmark extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        KinSymbol(size: symbolSize, darkInner: darkInner),
-        const SizedBox(width: 10),
-        Text(
-          'KIN',
-          style: GoogleFonts.poppins(
-            fontSize: fontSize,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 3.5,
-            color: KinBrand.seashell,
-          ),
+        Image.asset(
+          'assets/images/icon.png',
+          height: fontSize * 1.2,
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+        ),
+        const SizedBox(width: 4),
+        Image.asset(
+          'assets/images/icon_wordmark.png',
+          height: fontSize * 1.2,
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
         ),
       ],
     );
@@ -587,4 +591,3 @@ class KinGlassButton extends StatelessWidget {
     );
   }
 }
-

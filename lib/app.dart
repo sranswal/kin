@@ -7,13 +7,23 @@ import 'features/character/character_api.dart';
 import 'features/character_creation/character_creation_page.dart';
 import 'features/character_creation/character_preview_page.dart';
 import 'features/onboarding/onboarding_page.dart';
+import 'features/settings/settings_page.dart';
 import 'models/kin_character.dart';
 
 class KinApp extends StatelessWidget {
-  const KinApp({super.key});
+  final Widget? home;
+  final bool? initialOnboardingCompleted;
+
+  const KinApp({super.key, this.home, this.initialOnboardingCompleted});
 
   @override
   Widget build(BuildContext context) {
+    final Widget effectiveHome =
+        home ??
+        ((initialOnboardingCompleted ?? true)
+            ? const KinHomePage()
+            : const OnboardingPage(isInitialLaunch: true));
+
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'KIN',
@@ -39,7 +49,7 @@ class KinApp extends StatelessWidget {
           ],
         );
       },
-      home: const KinHomePage(),
+      home: effectiveHome,
     );
   }
 }
@@ -91,11 +101,9 @@ class _KinHomePageState extends State<KinHomePage> {
   }
 
   Future<void> _openCharacterCreation(BuildContext context) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => const CharacterCreationPage(),
-      ),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const CharacterCreationPage()));
     if (!mounted) return;
     _loadCharacters();
   }
@@ -114,19 +122,14 @@ class _KinHomePageState extends State<KinHomePage> {
   }
 
   Future<void> _openBin(BuildContext context) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => const KinBinPage(),
-      ),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const KinBinPage()));
     if (!mounted) return;
     _loadCharacters();
   }
 
-  Future<void> _startCall(
-    BuildContext context,
-    KinCharacter character,
-  ) async {
+  Future<void> _startCall(BuildContext context, KinCharacter character) async {
     await CallSessionManager.instance.initiateCall(context, character);
     if (!mounted) return;
     _loadCharacters();
@@ -140,10 +143,7 @@ class _KinHomePageState extends State<KinHomePage> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1100),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 32,
-                vertical: 28,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -151,40 +151,24 @@ class _KinHomePageState extends State<KinHomePage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const KinWordmark(
-                        symbolSize: 32,
-                        fontSize: 24,
-                      ),
+                      const KinWordmark(symbolSize: 32, fontSize: 24),
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
                             onPressed: () => Navigator.of(context).push(
                               MaterialPageRoute(
-                                builder: (_) => const OnboardingPage(),
+                                builder: (_) => const SettingsPage(),
                               ),
                             ),
-                            tooltip: 'How it works',
+                            tooltip: 'Settings',
                             icon: const Icon(
-                              Icons.help_outline_rounded,
+                              Icons.settings_outlined,
                               color: Colors.white70,
                               size: 22,
                             ),
                           ),
-                          IconButton(
-                            onPressed: () => _openBin(context),
-                            tooltip: 'Bin ($_binCount)',
-                            icon: Badge(
-                              isLabelVisible: _binCount > 0,
-                              label: Text('$_binCount'),
-                              backgroundColor: const Color(0xFFEF4444),
-                              child: const Icon(
-                                Icons.delete_outline_rounded,
-                                color: Colors.white70,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: 2),
                           IconButton(
                             onPressed: _loadCharacters,
                             tooltip: 'Refresh',
@@ -204,8 +188,8 @@ class _KinHomePageState extends State<KinHomePage> {
                   ShaderMask(
                     shaderCallback: (bounds) =>
                         KinBrand.primaryGradient.createShader(
-                      Rect.fromLTWH(0, 0, bounds.width, bounds.height),
-                    ),
+                          Rect.fromLTWH(0, 0, bounds.width, bounds.height),
+                        ),
                     child: const Text(
                       'Create someone.',
                       style: TextStyle(
@@ -266,9 +250,7 @@ class _KinHomePageState extends State<KinHomePage> {
     if (_loading && _characters.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 40),
-        child: Center(
-          child: CircularProgressIndicator(color: KinBrand.coral),
-        ),
+        child: Center(child: CircularProgressIndicator(color: KinBrand.coral)),
       );
     }
 
@@ -280,9 +262,7 @@ class _KinHomePageState extends State<KinHomePage> {
           decoration: BoxDecoration(
             color: const Color(0xFF1E1416),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: Colors.redAccent.withValues(alpha: 0.3),
-            ),
+            border: Border.all(color: Colors.redAccent.withValues(alpha: 0.3)),
           ),
           child: Row(
             children: [
@@ -295,10 +275,7 @@ class _KinHomePageState extends State<KinHomePage> {
               Expanded(
                 child: Text(
                   'Could not load characters: $_error',
-                  style: const TextStyle(
-                    color: Colors.redAccent,
-                    fontSize: 14,
-                  ),
+                  style: const TextStyle(color: Colors.redAccent, fontSize: 14),
                 ),
               ),
               TextButton(
@@ -338,10 +315,7 @@ class _KinHomePageState extends State<KinHomePage> {
                 ),
                 label: Text(
                   'Bin ($_binCount)',
-                  style: const TextStyle(
-                    color: Colors.white54,
-                    fontSize: 13,
-                  ),
+                  style: const TextStyle(color: Colors.white54, fontSize: 13),
                 ),
               ),
           ],
@@ -401,8 +375,9 @@ class _KinHomePageState extends State<KinHomePage> {
     return AnimatedBuilder(
       animation: CallSessionManager.instance,
       builder: (context, _) {
-        final isOnCall =
-            CallSessionManager.instance.isCharacterOnCall(character.id);
+        final isOnCall = CallSessionManager.instance.isCharacterOnCall(
+          character.id,
+        );
 
         return Container(
           margin: const EdgeInsets.only(bottom: 14),
@@ -410,9 +385,7 @@ class _KinHomePageState extends State<KinHomePage> {
             color: KinBrand.primarySurface,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: isOnCall
-                  ? const Color(0xFF10B981)
-                  : KinBrand.border,
+              color: isOnCall ? const Color(0xFF10B981) : KinBrand.border,
               width: isOnCall ? 1.5 : 1.0,
             ),
             boxShadow: [
@@ -430,7 +403,10 @@ class _KinHomePageState extends State<KinHomePage> {
               borderRadius: BorderRadius.circular(20),
               onTap: () => _openCharacterPreview(context, character),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
                 child: Row(
                   children: [
                     // Avatar / Identity visual
@@ -444,7 +420,10 @@ class _KinHomePageState extends State<KinHomePage> {
                             shape: BoxShape.circle,
                             gradient: isOnCall
                                 ? const LinearGradient(
-                                    colors: [Color(0xFF10B981), Color(0xFF059669)],
+                                    colors: [
+                                      Color(0xFF10B981),
+                                      Color(0xFF059669),
+                                    ],
                                   )
                                 : KinBrand.primaryGradient,
                           ),
@@ -516,10 +495,14 @@ class _KinHomePageState extends State<KinHomePage> {
                                     vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                                    color: const Color(
+                                      0xFF10B981,
+                                    ).withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(100),
                                     border: Border.all(
-                                      color: const Color(0xFF10B981).withValues(alpha: 0.35),
+                                      color: const Color(
+                                        0xFF10B981,
+                                      ).withValues(alpha: 0.35),
                                     ),
                                   ),
                                   child: Row(
@@ -553,7 +536,9 @@ class _KinHomePageState extends State<KinHomePage> {
                             [
                               character.role,
                               if (character.personality.traits.isNotEmpty)
-                                character.personality.traits.take(3).join(' · '),
+                                character.personality.traits
+                                    .take(3)
+                                    .join(' · '),
                             ].where((s) => s.isNotEmpty).join(' • '),
                             style: const TextStyle(
                               color: Colors.white60,
@@ -580,7 +565,8 @@ class _KinHomePageState extends State<KinHomePage> {
                             size: 20,
                           ),
                           tooltip: 'Character Studio',
-                          onPressed: () => _openCharacterPreview(context, character),
+                          onPressed: () =>
+                              _openCharacterPreview(context, character),
                         ),
                         const SizedBox(width: 4),
                         ElevatedButton(
@@ -599,7 +585,9 @@ class _KinHomePageState extends State<KinHomePage> {
                               borderRadius: BorderRadius.circular(12),
                               side: BorderSide(
                                 color: isOnCall
-                                    ? const Color(0xFF10B981).withValues(alpha: 0.5)
+                                    ? const Color(
+                                        0xFF10B981,
+                                      ).withValues(alpha: 0.5)
                                     : Colors.white.withValues(alpha: 0.12),
                                 width: 0.8,
                               ),
