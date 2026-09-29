@@ -21,9 +21,7 @@ class KinBrand {
     }
   }
 
-  // ---------------------------------------------------------------------------
   // OFFICIAL KIN COLOUR PALETTE
-  // ---------------------------------------------------------------------------
 
   static const Color coral = Color(0xFFFF8A4C);
   static const Color coralRose = Color(0xFFFF5E7D);
@@ -32,9 +30,7 @@ class KinBrand {
   static const Color deepPurple = Color(0xFF3B1E78);
   static const Color seashell = Color(0xFFFFF5EE);
 
-  // ---------------------------------------------------------------------------
   // DARK THEME SURFACES
-  // ---------------------------------------------------------------------------
 
   static const Color bgDark = Color(0xFF08080A);
   static const Color primarySurface = Color(0xFF111116);
@@ -47,9 +43,7 @@ class KinBrand {
   static const Color borderSubtle = Color(0x1FFFFFFF);
   static const Color borderLight = Color(0x1FFFFFFF);
 
-  // ---------------------------------------------------------------------------
   // LIGHT THEME SURFACES
-  // ---------------------------------------------------------------------------
 
   static const Color bgLight = Color(0xFFFFF5EE);
   static const Color cardLight = Color(0xFFFFFFFF);
@@ -59,35 +53,22 @@ class KinBrand {
   static const Color textDark = Color(0xFF1D1426);
   static const Color textMuted = Color(0xFF6B5E78);
 
-  // ---------------------------------------------------------------------------
   // BRAND COPY
-  // ---------------------------------------------------------------------------
 
   static const String tagline = 'Imagine them. Bring them to life.';
 
-  // ---------------------------------------------------------------------------
   // BRAND ASSET PATHS
-  // ---------------------------------------------------------------------------
 
   static const String primaryLogo = 'assets/images/primary_logo.png';
-
   static const String appIcon = 'assets/images/icon.png';
-
   static const String wordmark = 'assets/images/icon_wordmark.png';
-
   static const String iconDark = 'assets/images/icon_dark.png';
-
   static const String iconWordmarkDark = 'assets/images/icon_wordmark_dark.png';
-
   static const String taglineImage = 'assets/images/tagline.png';
-
   static const String featuresBanner = 'assets/images/features.png';
+  static const String symbolSvg = 'assets/images/kin_symbol.svg';
 
-  static const String symbolSvg = 'assets/images/kin-symbol.svg';
-
-  // ---------------------------------------------------------------------------
   // ASSET HELPERS
-  // ---------------------------------------------------------------------------
 
   static Widget featuresBannerWidget({
     double? height,
@@ -137,9 +118,7 @@ class KinBrand {
     );
   }
 
-  // ---------------------------------------------------------------------------
   // OFFICIAL KIN GRADIENTS
-  // ---------------------------------------------------------------------------
 
   static const LinearGradient primaryGradient = LinearGradient(
     colors: [coral, coralRose, fuchsia],
@@ -165,9 +144,7 @@ class KinBrand {
     end: Alignment.bottomRight,
   );
 
-  // ---------------------------------------------------------------------------
   // TYPOGRAPHY
-  // ---------------------------------------------------------------------------
 
   static const String fontFamily = 'Poppins';
 
@@ -220,9 +197,7 @@ class KinBrand {
     letterSpacing: 0.3,
   );
 
-  // ---------------------------------------------------------------------------
   // DARK THEME
-  // ---------------------------------------------------------------------------
 
   static ThemeData get darkThemeData {
     final base = ThemeData.dark();
@@ -293,9 +268,7 @@ class KinBrand {
     );
   }
 
-  // ---------------------------------------------------------------------------
   // LIGHT THEME
-  // ---------------------------------------------------------------------------
 
   static ThemeData get lightThemeData {
     final base = ThemeData.light();
@@ -363,9 +336,7 @@ class KinBrand {
     );
   }
 
-  // ---------------------------------------------------------------------------
   // DEFAULT THEME
-  // ---------------------------------------------------------------------------
 
   static ThemeData get themeData => darkThemeData;
 }

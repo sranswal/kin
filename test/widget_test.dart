@@ -2,6 +2,8 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kin/app.dart';
 
+import 'package:kin/core/theme/kin_brand.dart';
+
 void main() {
   testWidgets('KinApp smoke test renders home page', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1200, 1600);
@@ -13,7 +15,7 @@ void main() {
 
     await tester.pumpWidget(const KinApp());
 
-    expect(find.text('KIN'), findsWidgets);
+    expect(find.byType(KinWordmark), findsOneWidget);
     expect(find.text('Create someone.'), findsOneWidget);
     expect(find.text('Create a KIN'), findsOneWidget);
   });

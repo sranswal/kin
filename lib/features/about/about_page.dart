@@ -244,6 +244,16 @@ class AboutKinPage extends StatelessWidget {
 
                       const SizedBox(height: 36),
                       const Text(
+                        'KIN v1.0.0 (Build 1)',
+                        style: TextStyle(
+                          fontFamily: KinBrand.fontFamily,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: KinBrand.seashell,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
                         'Crafted with ❤️',
                         style: TextStyle(
                           fontFamily: KinBrand.fontFamily,
