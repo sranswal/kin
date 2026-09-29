@@ -1,11 +1,11 @@
 {
-    "name": "kin",
-    "short_name": "kin",
+    "name": "KIN — Imagine them. Bring them to life.",
+    "short_name": "KIN",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#09090B",
+    "theme_color": "#FF8A4C",
+    "description": "Create persistent AI characters with voices, emotions, and memories. Speak with them in real-time.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

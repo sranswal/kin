@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/theme/kin_brand.dart';
 import '../call/call_session_manager.dart';
 import '../character/character_api.dart';
 import '../../models/kin_character.dart';
@@ -18,18 +19,50 @@ class CharacterPreviewPage extends StatefulWidget {
 class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
   late KinCharacter _character;
   Future<Map<String, dynamic>?>? _relationshipFuture;
+  Future<List<Map<String, dynamic>>>? _memoriesFuture;
 
   @override
   void initState() {
     super.initState();
     _character = widget.character;
-    _fetchRelationship();
+    _fetchData();
   }
 
-  void _fetchRelationship() {
+  void _fetchData() {
     setState(() {
       _relationshipFuture = CharacterApi().getRelationship(_character.id);
+      _memoriesFuture = CharacterApi().getMemories(_character.id);
     });
+  }
+
+  static String _describeTrust(int value) {
+    if (value >= 70) return 'High Trust • Confides in you openly';
+    if (value >= 40) return 'Building Trust • Shares thoughts comfortably';
+    return 'Cautious • Still evaluating connection';
+  }
+
+  static String _describeFamiliarity(int value) {
+    if (value >= 70) return 'Close • Knows your background & habits';
+    if (value >= 40) return 'Familiar • Remembers past conversations';
+    return 'Acquaintance • Fresh connection';
+  }
+
+  static String _describeAffection(int value) {
+    if (value >= 70) return 'Warm • Enjoys every conversation';
+    if (value >= 40) return 'Friendly • Positive dynamic';
+    return 'Neutral • Polite & reserved';
+  }
+
+  static String _describeRespect(int value) {
+    if (value >= 70) return 'High Respect • Values your perspective';
+    if (value >= 40) return 'Mutual Respect • Listens attentively';
+    return 'Developing • Standard dynamic';
+  }
+
+  static String _describeTension(int value) {
+    if (value >= 50) return 'Tense • Noticeable friction';
+    if (value >= 25) return 'Mild Friction • Differing viewpoints';
+    return 'Calm • No friction';
   }
 
   Future<void> _handleDeleteCharacter() async {
@@ -42,21 +75,21 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF16161A),
+        backgroundColor: KinBrand.cardDark,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+          side: const BorderSide(color: KinBrand.border),
         ),
         title: Text(
           'Move ${_character.name} to Bin?',
           style: const TextStyle(
-            color: Colors.white,
+            color: KinBrand.seashell,
             fontSize: 18,
             fontWeight: FontWeight.w600,
           ),
         ),
         content: Text(
-          "${_character.name}'s memories, relationship history and character configuration will be kept so the character can be restored.",
+          "${_character.name}'s memories, relationship history and character profile will be saved so you can restore them anytime.",
           style: const TextStyle(
             color: Colors.white70,
             fontSize: 14,
@@ -127,7 +160,7 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF141416),
+      backgroundColor: KinBrand.cardDark,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -152,7 +185,7 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                       style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                        color: KinBrand.seashell,
                       ),
                     ),
                     IconButton(
@@ -163,7 +196,7 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Adjust persona details, knowledge boundaries, and traits.',
+                  'Adjust personality traits, life experience, and conversation preferences.',
                   style: TextStyle(fontSize: 13, color: Colors.white38),
                 ),
                 const SizedBox(height: 20),
@@ -199,7 +232,7 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                 ),
                 const SizedBox(height: 14),
                 _EditTextField(
-                  label: 'Behavioral Boundaries (comma-separated)',
+                  label: 'Conversation Boundaries (comma-separated)',
                   controller: boundariesController,
                   hintText: 'e.g. keep teasing friendly, never truly insult',
                 ),
@@ -338,17 +371,27 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                         icon: const Icon(Icons.arrow_back_rounded),
                       ),
                       const Spacer(),
-                      const Text(
-                        'KIN',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 4,
+                      Image.asset(
+                        KinBrand.primaryLogo,
+                        height: 28,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const Text(
+                          'KIN',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 4,
+                            color: KinBrand.seashell,
+                          ),
                         ),
                       ),
+                      const Spacer(),
                       IconButton(
                         tooltip: 'Move to Bin',
-                        icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54),
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          color: Colors.white54,
+                        ),
                         onPressed: _handleDeleteCharacter,
                       ),
                       const SizedBox(width: 8),
@@ -357,7 +400,7 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                         icon: const Icon(Icons.tune_rounded, size: 16),
                         label: const Text('Edit Persona'),
                         style: TextButton.styleFrom(
-                          foregroundColor: Colors.white70,
+                          foregroundColor: KinBrand.seashell,
                           backgroundColor: Colors.white.withValues(alpha: 0.06),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
@@ -365,59 +408,74 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(100),
+                            side: const BorderSide(color: KinBrand.border),
                           ),
                         ),
                       ),
                     ],
                   ),
 
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 36),
 
-                  // Character identity
+                  // Character Identity Header
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Avatar placeholder
+                      // Avatar with gradient border
                       Container(
-                        width: 140,
-                        height: 140,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF171719),
-                          borderRadius: BorderRadius.circular(28),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.08),
-                          ),
+                        width: 100,
+                        height: 100,
+                        padding: const EdgeInsets.all(3),
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: KinBrand.primaryGradient,
                         ),
-                        child: const Icon(
-                          Icons.person_outline_rounded,
-                          size: 60,
-                          color: Colors.white24,
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Color(0xFF1E1E26),
+                          ),
+                          child: Center(
+                            child: Text(
+                              _character.name.isNotEmpty
+                                  ? _character.name[0].toUpperCase()
+                                  : '?',
+                              style: const TextStyle(
+                                color: KinBrand.seashell,
+                                fontSize: 40,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
 
-                      const SizedBox(width: 28),
+                      const SizedBox(width: 24),
 
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
-                              'Meet',
+                              'Character Studio',
                               style: TextStyle(
-                                fontSize: 16,
-                                color: Colors.white38,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: KinBrand.coral,
+                                letterSpacing: 0.5,
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               _character.name,
                               style: const TextStyle(
-                                fontSize: 44,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: -1.5,
+                                fontSize: 40,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -1.2,
+                                color: KinBrand.seashell,
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 6),
                             Text(
                               [
                                 if (_character.age != null)
@@ -426,7 +484,7 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                               ].join(' · '),
                               style: const TextStyle(
                                 fontSize: 16,
-                                color: Colors.white54,
+                                color: Colors.white60,
                               ),
                             ),
                           ],
@@ -437,14 +495,16 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
 
                   const SizedBox(height: 36),
 
-                  // Relationship State & Connection Card (M5)
+                  // Relationship State & Connection Card
                   FutureBuilder<Map<String, dynamic>?>(
                     future: _relationshipFuture,
                     builder: (context, snapshot) {
                       final relData = snapshot.data;
-                      final connectionLevel = relData?['connection_level'] as String? ??
-                          'New Acquaintance';
-                      final trust = (relData?['trust'] as num?)?.toInt() ?? 20;
+                      final connectionLevel =
+                          relData?['connection_level'] as String? ??
+                              'New Acquaintance';
+                      final trust =
+                          (relData?['trust'] as num?)?.toInt() ?? 20;
                       final familiarity =
                           (relData?['familiarity'] as num?)?.toInt() ?? 10;
                       final affection =
@@ -453,7 +513,8 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                           (relData?['respect'] as num?)?.toInt() ?? 30;
                       final tension =
                           (relData?['tension'] as num?)?.toInt() ?? 0;
-                      final rawMilestones = relData?['milestones'] as List<dynamic>?;
+                      final rawMilestones =
+                          relData?['milestones'] as List<dynamic>?;
                       final milestones = rawMilestones
                               ?.map((e) => e.toString())
                               .toList() ??
@@ -463,11 +524,9 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(22),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF111113),
+                          color: KinBrand.cardDark,
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.08),
-                          ),
+                          border: Border.all(color: KinBrand.border),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -483,9 +542,9 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                                 const Text(
                                   'Relationship & Connection',
                                   style: TextStyle(
-                                    fontSize: 14,
+                                    fontSize: 15,
                                     fontWeight: FontWeight.w600,
-                                    color: Colors.white,
+                                    color: KinBrand.seashell,
                                   ),
                                 ),
                                 const Spacer(),
@@ -495,12 +554,14 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                                     vertical: 5,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: _getConnectionBadgeColor(connectionLevel)
-                                        .withValues(alpha: 0.15),
+                                    color: _getConnectionBadgeColor(
+                                      connectionLevel,
+                                    ).withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(100),
                                     border: Border.all(
-                                      color: _getConnectionBadgeColor(connectionLevel)
-                                          .withValues(alpha: 0.4),
+                                      color: _getConnectionBadgeColor(
+                                        connectionLevel,
+                                      ).withValues(alpha: 0.4),
                                     ),
                                   ),
                                   child: Text(
@@ -508,57 +569,74 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: _getConnectionBadgeColor(connectionLevel),
+                                      color: _getConnectionBadgeColor(
+                                        connectionLevel,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 20),
                             _MetricProgressBar(
                               label: 'Trust',
+                              description: _describeTrust(trust),
                               value: trust,
                               accentColor: const Color(0xFF4CAF50),
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 14),
                             _MetricProgressBar(
                               label: 'Familiarity',
+                              description: _describeFamiliarity(familiarity),
                               value: familiarity,
                               accentColor: const Color(0xFF2196F3),
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 14),
                             _MetricProgressBar(
                               label: 'Affection',
+                              description: _describeAffection(affection),
                               value: affection,
                               accentColor: const Color(0xFFE91E63),
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 14),
                             _MetricProgressBar(
                               label: 'Respect',
+                              description: _describeRespect(respect),
                               value: respect,
                               accentColor: const Color(0xFFFFB300),
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 14),
                             _MetricProgressBar(
                               label: 'Tension',
+                              description: _describeTension(tension),
                               value: tension,
                               accentColor: tension > 30
                                   ? const Color(0xFFFF5722)
                                   : Colors.white38,
                             ),
                             if (milestones.isNotEmpty) ...[
-                              const SizedBox(height: 16),
-                              const Divider(color: Colors.white10),
-                              const SizedBox(height: 10),
-                              const Text(
-                                'Milestones',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.white38,
-                                  fontWeight: FontWeight.w500,
-                                ),
+                              const SizedBox(height: 20),
+                              const Divider(color: KinBrand.border),
+                              const SizedBox(height: 12),
+                              const Row(
+                                children: [
+                                  Icon(
+                                    Icons.stars_rounded,
+                                    size: 16,
+                                    color: KinBrand.coral,
+                                  ),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    'Milestones Reached',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: KinBrand.seashell,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 10),
                               Wrap(
                                 spacing: 8,
                                 runSpacing: 8,
@@ -566,19 +644,37 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                                     .map(
                                       (m) => Container(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
+                                          horizontal: 12,
                                           vertical: 6,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: Colors.white.withValues(alpha: 0.05),
-                                          borderRadius: BorderRadius.circular(8),
-                                        ),
-                                        child: Text(
-                                          m,
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: Colors.white70,
+                                          color: KinBrand.coral
+                                              .withValues(alpha: 0.1),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          border: Border.all(
+                                            color: KinBrand.coral
+                                                .withValues(alpha: 0.25),
                                           ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.star_rounded,
+                                              size: 13,
+                                              color: KinBrand.coral,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              m,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w500,
+                                                color: KinBrand.seashell,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     )
@@ -591,7 +687,12 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                     },
                   ),
 
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 24),
+
+                  // Persistent Memories Section
+                  _buildMemoriesSection(),
+
+                  const SizedBox(height: 28),
 
                   // Personality
                   const Text(
@@ -599,7 +700,7 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: Colors.white38,
+                      color: Colors.white54,
                     ),
                   ),
 
@@ -615,7 +716,7 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                         .toList(),
                   ),
 
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 28),
 
                   // Voice + languages
                   Row(
@@ -623,7 +724,7 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                     children: [
                       Expanded(
                         child: _InfoCard(
-                          title: 'Voice',
+                          title: 'Voice Style',
                           icon: Icons.graphic_eq_rounded,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -633,6 +734,7 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
+                                  color: KinBrand.seashell,
                                 ),
                               ),
                               const SizedBox(height: 6),
@@ -641,7 +743,7 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                                 style: const TextStyle(
                                   fontSize: 14,
                                   height: 1.5,
-                                  color: Colors.white38,
+                                  color: Colors.white54,
                                 ),
                               ),
                             ],
@@ -670,18 +772,37 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                     ],
                   ),
 
-                  const SizedBox(height: 48),
+                  const SizedBox(height: 44),
 
-                  // CTA
+                  // Primary Call CTA
                   AnimatedBuilder(
                     animation: CallSessionManager.instance,
                     builder: (context, _) {
                       final isOnCallWithCharacter = CallSessionManager.instance
                           .isCharacterOnCall(_character.id);
 
-                      return SizedBox(
+                      return Container(
                         width: double.infinity,
-                        height: 60,
+                        height: 58,
+                        decoration: BoxDecoration(
+                          gradient: isOnCallWithCharacter
+                              ? null
+                              : KinBrand.primaryGradient,
+                          color: isOnCallWithCharacter
+                              ? const Color(0xFF2E7D32)
+                              : null,
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: (isOnCallWithCharacter
+                                      ? const Color(0xFF2E7D32)
+                                      : KinBrand.coral)
+                                  .withValues(alpha: 0.3),
+                              blurRadius: 16,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
                         child: ElevatedButton.icon(
                           onPressed: () async {
                             try {
@@ -701,23 +822,21 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
                             isOnCallWithCharacter
                                 ? Icons.phone_in_talk_rounded
                                 : Icons.call_rounded,
+                            color: Colors.white,
                           ),
                           label: Text(
                             isOnCallWithCharacter
-                                ? 'On call with ${_character.name} • Return'
+                                ? 'On call with ${_character.name} • Return to Call'
                                 : 'Talk to ${_character.name}',
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
+                              color: Colors.white,
                             ),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: isOnCallWithCharacter
-                                ? const Color(0xFF2E7D32)
-                                : Colors.white,
-                            foregroundColor: isOnCallWithCharacter
-                                ? Colors.white
-                                : Colors.black,
+                            backgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
@@ -732,6 +851,165 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildMemoriesSection() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _memoriesFuture,
+      builder: (context, snapshot) {
+        final memories = snapshot.data ?? [];
+        final isLoading = snapshot.connectionState == ConnectionState.waiting;
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: KinBrand.cardDark,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: KinBrand.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.psychology_outlined,
+                    size: 20,
+                    color: KinBrand.coral,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'What ${_character.name} Remembers',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: KinBrand.seashell,
+                    ),
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: KinBrand.coral.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(100),
+                      border: Border.all(
+                        color: KinBrand.coral.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Text(
+                      '${memories.length} Memories',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: KinBrand.coral,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              if (isLoading)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(16.0),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: KinBrand.coral,
+                    ),
+                  ),
+                )
+              else if (memories.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    'Talk to ${_character.name} to form lasting memories across your conversations.',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Colors.white54,
+                      height: 1.4,
+                    ),
+                  ),
+                )
+              else
+                Column(
+                  children: memories.take(10).map((mem) {
+                    final content = mem['content']?.toString() ?? '';
+                    final category = mem['category']?.toString() ?? 'fact';
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: KinBrand.cardSurface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: KinBrand.borderLight),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.auto_awesome_rounded,
+                            size: 16,
+                            color: KinBrand.coral.withValues(alpha: 0.8),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${_character.name} remembers:',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: KinBrand.coral,
+                                    letterSpacing: 0.3,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  content,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: KinBrand.seashell,
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.05),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              category,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w500,
+                                color: Colors.white54,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -754,11 +1032,13 @@ class _CharacterPreviewPageState extends State<CharacterPreviewPage> {
 
 class _MetricProgressBar extends StatelessWidget {
   final String label;
+  final String description;
   final int value;
   final Color accentColor;
 
   const _MetricProgressBar({
     required this.label,
+    required this.description,
     required this.value,
     required this.accentColor,
   });
@@ -767,40 +1047,58 @@ class _MetricProgressBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final clampedValue = (value.clamp(0, 100) / 100.0);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 13,
-                color: Colors.white70,
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: KinBrand.secondarySurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: KinBrand.borderSubtle, width: 0.6),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: KinBrand.seashell,
+                ),
               ),
-            ),
-            Text(
-              '$value / 100',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: accentColor,
+              Text(
+                '$value%',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: accentColor,
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(
-            value: clampedValue,
-            minHeight: 6,
-            backgroundColor: Colors.white.withValues(alpha: 0.08),
-            valueColor: AlwaysStoppedAnimation<Color>(accentColor),
+            ],
           ),
-        ),
-      ],
+          const SizedBox(height: 3),
+          Text(
+            description,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Colors.white60,
+            ),
+          ),
+          const SizedBox(height: 7),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: clampedValue,
+              minHeight: 4,
+              backgroundColor: Colors.white.withValues(alpha: 0.06),
+              valueColor: AlwaysStoppedAnimation<Color>(accentColor),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -840,28 +1138,22 @@ class _EditTextField extends StatelessWidget {
             hintText: hintText,
             hintStyle: const TextStyle(color: Colors.white24, fontSize: 13),
             filled: true,
-            fillColor: const Color(0xFF1E1E22),
+            fillColor: KinBrand.cardSurface,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 14,
               vertical: 12,
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(
-                color: Colors.white.withValues(alpha: 0.08),
-              ),
+              borderSide: const BorderSide(color: KinBrand.border),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(
-                color: Colors.white.withValues(alpha: 0.08),
-              ),
+              borderSide: const BorderSide(color: KinBrand.border),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(
-                color: Colors.white38,
-              ),
+              borderSide: const BorderSide(color: KinBrand.coral),
             ),
           ),
         ),
@@ -887,17 +1179,15 @@ class _Tag extends StatelessWidget {
         vertical: compact ? 8 : 10,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFF151517),
+        color: KinBrand.cardSurface,
         borderRadius: BorderRadius.circular(100),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.06),
-        ),
+        border: Border.all(color: KinBrand.border),
       ),
       child: Text(
         label,
         style: TextStyle(
           fontSize: compact ? 13 : 14,
-          color: Colors.white70,
+          color: KinBrand.seashell,
         ),
       ),
     );
@@ -920,11 +1210,9 @@ class _InfoCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF111113),
+        color: KinBrand.cardDark,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.06),
-        ),
+        border: Border.all(color: KinBrand.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -934,14 +1222,15 @@ class _InfoCard extends StatelessWidget {
               Icon(
                 icon,
                 size: 18,
-                color: Colors.white38,
+                color: KinBrand.coral,
               ),
               const SizedBox(width: 8),
               Text(
                 title,
                 style: const TextStyle(
                   fontSize: 13,
-                  color: Colors.white38,
+                  fontWeight: FontWeight.w600,
+                  color: KinBrand.seashell,
                 ),
               ),
             ],

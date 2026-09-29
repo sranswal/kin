@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
+import '../../core/services/permission_service.dart';
 import '../../models/kin_character.dart';
 import 'agora_call_service.dart';
 import 'call_sound_service.dart';
@@ -550,6 +551,12 @@ class CallSessionManager extends ChangeNotifier {
     String? appIdOverride,
   }) async {
     if (!hasActiveCall) {
+      final hasMic = await PermissionService.ensureMicrophonePermission(
+        context,
+        characterName: targetCharacter.name,
+      );
+      if (!hasMic || !context.mounted) return;
+
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => KinCallPage(
@@ -628,6 +635,11 @@ class CallSessionManager extends ChangeNotifier {
     } else if (result == 'end_and_call') {
       await endCall();
       if (!context.mounted) return;
+      final hasMic = await PermissionService.ensureMicrophonePermission(
+        context,
+        characterName: targetCharacter.name,
+      );
+      if (!hasMic || !context.mounted) return;
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => KinCallPage(

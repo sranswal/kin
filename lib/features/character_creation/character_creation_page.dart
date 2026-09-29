@@ -1,5 +1,8 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/theme/kin_brand.dart';
 import '../character/character_api.dart';
 import '../character/character_creation_api.dart';
 import 'audio_recorder_service.dart';
@@ -12,10 +15,12 @@ class CharacterCreationPage extends StatefulWidget {
   State<CharacterCreationPage> createState() => _CharacterCreationPageState();
 }
 
-class _CharacterCreationPageState extends State<CharacterCreationPage> {
+class _CharacterCreationPageState extends State<CharacterCreationPage>
+    with SingleTickerProviderStateMixin {
   final AudioRecorderService _recorderService = AudioRecorderService();
   final CharacterCreationApi _creationApi = CharacterCreationApi();
   final TextEditingController _textController = TextEditingController();
+  late final AnimationController _breathController;
 
   bool _isRecording = false;
   bool _isProcessing = false;
@@ -25,6 +30,13 @@ class _CharacterCreationPageState extends State<CharacterCreationPage> {
   @override
   void initState() {
     super.initState();
+    _breathController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2200),
+    );
+    if (!kIsWeb && !Platform.environment.containsKey('FLUTTER_TEST')) {
+      _breathController.repeat(reverse: true);
+    }
     _resetState();
   }
 
@@ -38,6 +50,7 @@ class _CharacterCreationPageState extends State<CharacterCreationPage> {
 
   @override
   void dispose() {
+    _breathController.dispose();
     _recorderService.dispose();
     _textController.dispose();
     super.dispose();
@@ -177,97 +190,114 @@ class _CharacterCreationPageState extends State<CharacterCreationPage> {
                           },
                           icon: const Icon(Icons.arrow_back_rounded),
                         ),
-                      const Spacer(),
-                      const Text(
-                        'KIN',
-                        style: TextStyle(
+                        const Spacer(),
+                        const KinWordmark(
+                          symbolSize: 26,
                           fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 4,
                         ),
-                      ),
-                      const Spacer(),
-                      const SizedBox(width: 48),
-                    ],
-                  ),
-
-                  const SizedBox(height: 48),
-
-                  // Main heading
-                  const Text(
-                    'Create your KIN.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 48,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -1.5,
+                        const Spacer(),
+                        const SizedBox(width: 48),
+                      ],
                     ),
-                  ),
 
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 48),
 
-                  const Text(
-                    'Tell me who you want to meet.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 20, color: Colors.white54),
-                  ),
-
-                  const SizedBox(height: 48),
-
-                  // Voice interaction button
-                  GestureDetector(
-                    onTap: _toggleVoice,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
-                      width: 150,
-                      height: 150,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: _isRecording
-                            ? Colors.redAccent
-                            : _isProcessing
-                                ? const Color(0xFF1F1F24)
-                                : const Color(0xFF151517),
-                        border: Border.all(
-                          color: Colors.white.withValues(
-                            alpha: _isRecording
-                                ? 0.9
-                                : _isProcessing
-                                    ? 0.5
-                                    : 0.1,
-                          ),
-                          width: 1.5,
-                        ),
-                        boxShadow: _isRecording
-                            ? [
-                                BoxShadow(
-                                  color: Colors.redAccent.withValues(alpha: 0.35),
-                                  blurRadius: 40,
-                                  spreadRadius: 8,
-                                ),
-                              ]
-                            : null,
+                    // Main heading
+                    const Text(
+                      'Create your KIN.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 48,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -1.5,
                       ),
-                      child: Center(
-                        child: _isProcessing
-                            ? const SizedBox(
-                                width: 42,
-                                height: 42,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: Colors.white,
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    const Text(
+                      'Tell me who you want to meet.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 20, color: Colors.white54),
+                    ),
+
+                    const SizedBox(height: 48),
+
+                    // Voice interaction button with breathing animation
+                    AnimatedBuilder(
+                      animation: _breathController,
+                      builder: (context, child) {
+                        final scale = _isRecording
+                            ? 1.0 + (_breathController.value * 0.08)
+                            : 1.0 + (_breathController.value * 0.035);
+                        final glowAlpha = _isRecording
+                            ? 0.45 + (_breathController.value * 0.25)
+                            : 0.25 + (_breathController.value * 0.15);
+
+                        return Transform.scale(
+                          scale: scale,
+                          child: GestureDetector(
+                            onTap: _toggleVoice,
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 250),
+                              width: 150,
+                              height: 150,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: _isRecording
+                                    ? null
+                                    : _isProcessing
+                                        ? null
+                                        : KinBrand.primaryGradient,
+                                color: _isRecording
+                                    ? const Color(0xFFEF4444)
+                                    : _isProcessing
+                                        ? KinBrand.cardDark
+                                        : null,
+                                border: Border.all(
+                                  color: Colors.white.withValues(
+                                    alpha: _isRecording
+                                        ? 0.9
+                                        : _isProcessing
+                                            ? 0.5
+                                            : 0.35,
+                                  ),
+                                  width: 1.5,
                                 ),
-                              )
-                            : Icon(
-                                _isRecording
-                                    ? Icons.stop_rounded
-                                    : Icons.mic_none_rounded,
-                                size: 48,
-                                color: Colors.white,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: (_isRecording
+                                            ? const Color(0xFFEF4444)
+                                            : KinBrand.coral)
+                                        .withValues(alpha: glowAlpha),
+                                    blurRadius: _isRecording ? 45 : 30,
+                                    spreadRadius: _isRecording ? 8 : 4,
+                                  ),
+                                ],
                               ),
-                      ),
+                              child: Center(
+                                child: _isProcessing
+                                    ? const SizedBox(
+                                        width: 42,
+                                        height: 42,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : Icon(
+                                        _isRecording
+                                            ? Icons.stop_rounded
+                                            : Icons.mic_none_rounded,
+                                        size: 48,
+                                        color: Colors.white,
+                                      ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                  ),
 
                   const SizedBox(height: 28),
 
@@ -330,6 +360,42 @@ class _CharacterCreationPageState extends State<CharacterCreationPage> {
                     ),
                   ),
 
+                  const SizedBox(height: 24),
+
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      'Who are they?',
+                      'What\'s their story?',
+                      'What are they like?',
+                      'What do they love?',
+                      'What should they never do?',
+                    ].map((prompt) => Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: KinBrand.secondarySurface,
+                            borderRadius: BorderRadius.circular(100),
+                            border: Border.all(
+                              color: KinBrand.borderSubtle,
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Text(
+                            prompt,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.white70,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        )).toList(),
+                  ),
+
                   const SizedBox(height: 36),
 
                   // Text fallback toggle
@@ -362,10 +428,10 @@ class _CharacterCreationPageState extends State<CharacterCreationPage> {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF111113),
+                        color: KinBrand.cardDark,
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.08),
+                          color: KinBrand.border,
                         ),
                       ),
                       child: Column(
@@ -384,20 +450,13 @@ class _CharacterCreationPageState extends State<CharacterCreationPage> {
                           const SizedBox(height: 12),
                           Align(
                             alignment: Alignment.centerRight,
-                            child: ElevatedButton(
+                            child: KinPrimaryButton(
+                              label: 'Create',
+                              height: 42,
+                              borderRadius: 12,
+                              padding: const EdgeInsets.symmetric(horizontal: 20),
+                              isLoading: _isProcessing,
                               onPressed: _isProcessing ? null : _submitTextFallback,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: Colors.black,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 20,
-                                  vertical: 12,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              child: const Text('Create'),
                             ),
                           ),
                         ],
@@ -412,10 +471,10 @@ class _CharacterCreationPageState extends State<CharacterCreationPage> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF111113),
+                      color: KinBrand.cardDark,
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.06),
+                        color: KinBrand.border,
                       ),
                     ),
                     child: const Column(
@@ -441,6 +500,20 @@ class _CharacterCreationPageState extends State<CharacterCreationPage> {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 32),
+
+                  // Official KIN Features Strip
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.asset(
+                      KinBrand.featuresBanner,
+                      height: 48,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const SizedBox.shrink(),
                     ),
                   ),
                 ],

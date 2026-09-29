@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/kin_brand.dart';
 import 'call_session_manager.dart';
 
 class MinimizedCallBanner extends StatelessWidget {
@@ -34,9 +35,14 @@ class MinimizedCallBanner extends StatelessWidget {
                     vertical: 12,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF1E1E24),
+                    color: KinBrand.primarySurface,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.white12),
+                    border: Border.all(
+                      color: manager.characterSpeaking
+                          ? const Color(0xFF10B981).withValues(alpha: 0.6)
+                          : KinBrand.border,
+                      width: 1.0,
+                    ),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.4),
@@ -50,15 +56,24 @@ class MinimizedCallBanner extends StatelessWidget {
                       // Avatar with speaking dot
                       Stack(
                         children: [
-                          CircleAvatar(
-                            radius: 20,
-                            backgroundColor: Colors.white10,
-                            child: Text(
-                              initial,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
+                          Container(
+                            width: 40,
+                            height: 40,
+                            padding: const EdgeInsets.all(2),
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: KinBrand.primaryGradient,
+                            ),
+                            child: CircleAvatar(
+                              radius: 18,
+                              backgroundColor: const Color(0xFF1E1E26),
+                              child: Text(
+                                initial,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
                               ),
                             ),
                           ),

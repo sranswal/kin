@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/kin_brand.dart';
 import '../../models/kin_character.dart';
 import 'call_session_manager.dart';
 
@@ -139,7 +140,7 @@ class _KinCallPageState extends State<KinCallPage>
             _minimize();
           },
           child: Scaffold(
-            backgroundColor: const Color(0xFF08080A),
+            backgroundColor: KinBrand.bgDark,
             body: SafeArea(
               child: Stack(
                 children: [
@@ -152,8 +153,8 @@ class _KinCallPageState extends State<KinCallPage>
                       animation: _pulseController,
                       builder: (context, child) {
                         final opacity = _manager.characterSpeaking
-                            ? 0.10 + (_pulseController.value * 0.08)
-                            : 0.05;
+                            ? 0.12 + (_pulseController.value * 0.08)
+                            : 0.06;
 
                         return Container(
                           height: 360,
@@ -161,7 +162,7 @@ class _KinCallPageState extends State<KinCallPage>
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.white.withValues(
+                                color: KinBrand.coral.withValues(
                                   alpha: opacity,
                                 ),
                                 blurRadius: 140,
@@ -269,7 +270,8 @@ class _KinCallPageState extends State<KinCallPage>
         Text(
           widget.character.name,
           style: const TextStyle(
-            color: Colors.white,
+            fontFamily: KinBrand.fontFamily,
+            color: KinBrand.seashell,
             fontSize: 26,
             fontWeight: FontWeight.w600,
             letterSpacing: -0.4,
@@ -281,7 +283,8 @@ class _KinCallPageState extends State<KinCallPage>
         Text(
           widget.character.role,
           style: const TextStyle(
-            color: Colors.white38,
+            fontFamily: KinBrand.fontFamily,
+            color: Colors.white54,
             fontSize: 13,
             fontWeight: FontWeight.w400,
             letterSpacing: 0.2,
@@ -417,6 +420,7 @@ class _KinCallPageState extends State<KinCallPage>
   }
 
   Widget _buildAvatar({required bool isActive}) {
+    final isConnecting = _manager.status == CallStatus.connecting;
     final isSpeaking = _manager.characterSpeaking || _manager.conversationState == ConversationState.speaking;
     final isThinking = _manager.conversationState == ConversationState.thinking;
     final isListening = _manager.userSpeaking || _manager.conversationState == ConversationState.listening;
@@ -431,6 +435,28 @@ class _KinCallPageState extends State<KinCallPage>
       child: Stack(
         alignment: Alignment.center,
         children: [
+          // Connecting acoustic pulse wave
+          if (isConnecting)
+            AnimatedBuilder(
+              animation: _pulseController,
+              builder: (context, _) {
+                final ringSize = 144 + (_pulseController.value * 38);
+                return Container(
+                  width: ringSize,
+                  height: ringSize,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: KinBrand.coral.withValues(
+                        alpha: 0.55 * (1.0 - _pulseController.value),
+                      ),
+                      width: 1.5,
+                    ),
+                  ),
+                );
+              },
+            ),
+
           // Audio-reactive outer aura / ripple
           AnimatedContainer(
             duration: const Duration(milliseconds: 200),

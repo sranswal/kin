@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'core/theme/kin_brand.dart';
 import 'features/call/call_session_manager.dart';
 import 'features/call/minimized_call_banner.dart';
 import 'features/character/bin_page.dart';
 import 'features/character/character_api.dart';
 import 'features/character_creation/character_creation_page.dart';
 import 'features/character_creation/character_preview_page.dart';
+import 'features/onboarding/onboarding_page.dart';
 import 'models/kin_character.dart';
 
 class KinApp extends StatelessWidget {
@@ -15,15 +17,9 @@ class KinApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'KIN',
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF09090B),
-        colorScheme: const ColorScheme.dark(
-          primary: Colors.white,
-          surface: Color(0xFF111113),
-        ),
-        fontFamily: 'Arial',
-      ),
+      theme: KinBrand.lightThemeData,
+      darkTheme: KinBrand.darkThemeData,
+      themeMode: ThemeMode.dark,
       builder: (context, child) {
         return Overlay(
           initialEntries: [
@@ -151,20 +147,30 @@ class _KinHomePageState extends State<KinHomePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // App Bar / Top Navigation
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'KIN',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 4,
-                        ),
+                      const KinWordmark(
+                        symbolSize: 32,
+                        fontSize: 24,
                       ),
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          IconButton(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const OnboardingPage(),
+                              ),
+                            ),
+                            tooltip: 'How it works',
+                            icon: const Icon(
+                              Icons.help_outline_rounded,
+                              color: Colors.white70,
+                              size: 22,
+                            ),
+                          ),
                           IconButton(
                             onPressed: () => _openBin(context),
                             tooltip: 'Bin ($_binCount)',
@@ -174,7 +180,7 @@ class _KinHomePageState extends State<KinHomePage> {
                               backgroundColor: const Color(0xFFEF4444),
                               child: const Icon(
                                 Icons.delete_outline_rounded,
-                                color: Colors.white54,
+                                color: Colors.white70,
                               ),
                             ),
                           ),
@@ -184,7 +190,7 @@ class _KinHomePageState extends State<KinHomePage> {
                             tooltip: 'Refresh',
                             icon: const Icon(
                               Icons.refresh_rounded,
-                              color: Colors.white54,
+                              color: Colors.white70,
                             ),
                           ),
                         ],
@@ -192,70 +198,59 @@ class _KinHomePageState extends State<KinHomePage> {
                     ],
                   ),
 
-                  const SizedBox(height: 60),
+                  const SizedBox(height: 52),
 
-                  const Text(
-                    'Create someone.',
-                    style: TextStyle(
-                      fontSize: 52,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -2,
+                  // Hero Tagline
+                  ShaderMask(
+                    shaderCallback: (bounds) =>
+                        KinBrand.primaryGradient.createShader(
+                      Rect.fromLTWH(0, 0, bounds.width, bounds.height),
+                    ),
+                    child: const Text(
+                      'Create someone.',
+                      style: TextStyle(
+                        fontSize: 52,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -2,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
 
                   const Text(
-                    'Then actually talk to them.',
+                    'Bring them to life.',
                     style: TextStyle(
                       fontSize: 52,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       letterSpacing: -2,
-                      color: Colors.white38,
+                      color: KinBrand.seashell,
                     ),
                   ),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
 
                   const SizedBox(
-                    width: 600,
+                    width: 620,
                     child: Text(
-                      'Create AI characters with their own personality, '
-                      'memories, emotions, voice and story.',
+                      'Create persistent AI characters with distinct personalities, '
+                      'memories, emotions, and voices. Then speak with them in real-time.',
                       style: TextStyle(
-                        fontSize: 18,
+                        fontSize: 17,
                         height: 1.5,
-                        color: Colors.white54,
+                        color: Colors.white60,
                       ),
                     ),
                   ),
 
-                  const SizedBox(height: 36),
+                  const SizedBox(height: 32),
 
-                  SizedBox(
-                    height: 58,
-                    child: ElevatedButton.icon(
-                      onPressed: () => _openCharacterCreation(context),
-                      icon: const Icon(Icons.mic_none_rounded),
-                      label: const Text(
-                        'Create a KIN',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 26,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                    ),
+                  KinPrimaryButton(
+                    label: 'Create a KIN',
+                    icon: Icons.mic_none_rounded,
+                    onPressed: () => _openCharacterCreation(context),
                   ),
 
-                  const SizedBox(height: 48),
+                  const SizedBox(height: 52),
 
                   _buildCharactersSection(),
                 ],
@@ -270,9 +265,9 @@ class _KinHomePageState extends State<KinHomePage> {
   Widget _buildCharactersSection() {
     if (_loading && _characters.isEmpty) {
       return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 24),
+        padding: EdgeInsets.symmetric(vertical: 40),
         child: Center(
-          child: CircularProgressIndicator(color: Colors.white24),
+          child: CircularProgressIndicator(color: KinBrand.coral),
         ),
       );
     }
@@ -281,12 +276,12 @@ class _KinHomePageState extends State<KinHomePage> {
       if (_error != null) {
         return Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
             color: const Color(0xFF1E1416),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: Colors.redAccent.withValues(alpha: 0.25),
+              color: Colors.redAccent.withValues(alpha: 0.3),
             ),
           ),
           child: Row(
@@ -294,66 +289,28 @@ class _KinHomePageState extends State<KinHomePage> {
               const Icon(
                 Icons.wifi_off_rounded,
                 color: Colors.redAccent,
-                size: 24,
+                size: 26,
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 16),
               Expanded(
                 child: Text(
                   'Could not load characters: $_error',
                   style: const TextStyle(
                     color: Colors.redAccent,
-                    fontSize: 13,
+                    fontSize: 14,
                   ),
                 ),
+              ),
+              TextButton(
+                onPressed: _loadCharacters,
+                child: const Text('Retry'),
               ),
             ],
           ),
         );
       }
 
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: const Color(0xFF111113),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.06),
-          ),
-        ),
-        child: const Row(
-          children: [
-            Icon(
-              Icons.auto_awesome_outlined,
-              color: Colors.white38,
-              size: 28,
-            ),
-            SizedBox(width: 18),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Your KINs will live here.',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  SizedBox(height: 6),
-                  Text(
-                    'Create your first character and start a conversation.',
-                    style: TextStyle(
-                      color: Colors.white38,
-                      fontSize: 14,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
+      return _buildEmptyState();
     }
 
     return Column(
@@ -365,9 +322,10 @@ class _KinHomePageState extends State<KinHomePage> {
             const Text(
               'Your Characters',
               style: TextStyle(
-                fontSize: 20,
+                fontSize: 22,
                 fontWeight: FontWeight.w600,
                 letterSpacing: -0.5,
+                color: KinBrand.seashell,
               ),
             ),
             if (_binCount > 0)
@@ -376,21 +334,66 @@ class _KinHomePageState extends State<KinHomePage> {
                 icon: const Icon(
                   Icons.delete_outline_rounded,
                   size: 16,
-                  color: Colors.white38,
+                  color: Colors.white54,
                 ),
                 label: Text(
                   'Bin ($_binCount)',
                   style: const TextStyle(
-                    color: Colors.white38,
+                    color: Colors.white54,
                     fontSize: 13,
                   ),
                 ),
               ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 18),
         ..._characters.map((character) => _buildCharacterCard(character)),
       ],
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(36),
+      decoration: BoxDecoration(
+        color: KinBrand.cardDark,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: KinBrand.border),
+      ),
+      child: Column(
+        children: [
+          KinBrand.featuresBannerWidget(height: 160),
+          const SizedBox(height: 24),
+          const Text(
+            'Your KINs will live here',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: KinBrand.seashell,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const SizedBox(
+            width: 440,
+            child: Text(
+              'Create your first character by describing their persona, voice, and memories.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white54,
+                fontSize: 14,
+                height: 1.5,
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          KinPrimaryButton(
+            label: 'Create your first KIN',
+            icon: Icons.add_rounded,
+            onPressed: () => _openCharacterCreation(context),
+          ),
+        ],
+      ),
     );
   }
 
@@ -398,130 +401,237 @@ class _KinHomePageState extends State<KinHomePage> {
     return AnimatedBuilder(
       animation: CallSessionManager.instance,
       builder: (context, _) {
-        final isOnCall = CallSessionManager.instance.isCharacterOnCall(character.id);
+        final isOnCall =
+            CallSessionManager.instance.isCharacterOnCall(character.id);
 
         return Container(
-          margin: const EdgeInsets.only(bottom: 12),
+          margin: const EdgeInsets.only(bottom: 14),
           decoration: BoxDecoration(
-            color: const Color(0xFF111113),
-            borderRadius: BorderRadius.circular(18),
+            color: KinBrand.primarySurface,
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: isOnCall
-                  ? const Color(0xFF4CAF50).withValues(alpha: 0.5)
-                  : Colors.white.withValues(alpha: 0.06),
+                  ? const Color(0xFF10B981)
+                  : KinBrand.border,
+              width: isOnCall ? 1.5 : 1.0,
             ),
+            boxShadow: [
+              if (isOnCall)
+                BoxShadow(
+                  color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                  blurRadius: 16,
+                  offset: const Offset(0, 3),
+                ),
+            ],
           ),
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 10,
-            ),
-            leading: Stack(
-              children: [
-                CircleAvatar(
-                  backgroundColor: const Color(0xFF222226),
-                  radius: 24,
-                  child: Text(
-                    character.name.isNotEmpty ? character.name[0].toUpperCase() : '?',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                if (isOnCall)
-                  Positioned(
-                    right: 0,
-                    bottom: 0,
-                    child: Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF4CAF50),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: const Color(0xFF111113),
-                          width: 2,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => _openCharacterPreview(context, character),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                child: Row(
+                  children: [
+                    // Avatar / Identity visual
+                    Stack(
+                      children: [
+                        Container(
+                          width: 54,
+                          height: 54,
+                          padding: const EdgeInsets.all(2.5),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: isOnCall
+                                ? const LinearGradient(
+                                    colors: [Color(0xFF10B981), Color(0xFF059669)],
+                                  )
+                                : KinBrand.primaryGradient,
+                          ),
+                          child: Container(
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Color(0xFF181820),
+                            ),
+                            child: Center(
+                              child: Text(
+                                character.name.isNotEmpty
+                                    ? character.name[0].toUpperCase()
+                                    : '?',
+                                style: const TextStyle(
+                                  color: KinBrand.seashell,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
+                        if (isOnCall)
+                          Positioned(
+                            right: 1,
+                            bottom: 1,
+                            child: Container(
+                              width: 14,
+                              height: 14,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF10B981),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: KinBrand.primarySurface,
+                                  width: 2.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+
+                    const SizedBox(width: 16),
+
+                    // Information Column
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  character.name,
+                                  style: const TextStyle(
+                                    color: KinBrand.seashell,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 17,
+                                    letterSpacing: -0.3,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (isOnCall) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(100),
+                                    border: Border.all(
+                                      color: const Color(0xFF10B981).withValues(alpha: 0.35),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFF10B981),
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      const Text(
+                                        'On Call',
+                                        style: TextStyle(
+                                          color: Color(0xFF10B981),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            [
+                              character.role,
+                              if (character.personality.traits.isNotEmpty)
+                                character.personality.traits.take(3).join(' · '),
+                            ].where((s) => s.isNotEmpty).join(' • '),
+                            style: const TextStyle(
+                              color: Colors.white60,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w400,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-              ],
-            ),
-            title: Row(
-              children: [
-                Text(
-                  character.name,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 16,
-                  ),
-                ),
-                if (isOnCall) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
+
+                    const SizedBox(width: 12),
+
+                    // Actions: Studio info + Talk CTA
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(
+                            Icons.info_outline_rounded,
+                            color: Colors.white54,
+                            size: 20,
+                          ),
+                          tooltip: 'Character Studio',
+                          onPressed: () => _openCharacterPreview(context, character),
+                        ),
+                        const SizedBox(width: 4),
+                        ElevatedButton(
+                          onPressed: () => _startCall(context, character),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isOnCall
+                                ? const Color(0xFF059669)
+                                : Colors.white.withValues(alpha: 0.08),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              side: BorderSide(
+                                color: isOnCall
+                                    ? const Color(0xFF10B981).withValues(alpha: 0.5)
+                                    : Colors.white.withValues(alpha: 0.12),
+                                width: 0.8,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                isOnCall
+                                    ? Icons.phone_in_talk_rounded
+                                    : Icons.call_rounded,
+                                size: 15,
+                                color: isOnCall ? Colors.white : KinBrand.coral,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                isOnCall ? 'Return' : 'Talk',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF4CAF50).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(100),
-                    ),
-                    child: const Text(
-                      'On Call',
-                      style: TextStyle(
-                        color: Color(0xFF4CAF50),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                [
-                  character.role,
-                  if (character.personality.traits.isNotEmpty)
-                    character.personality.traits.take(3).join(', '),
-                ].where((s) => s.isNotEmpty).join(' · '),
-                style: const TextStyle(
-                  color: Colors.white38,
-                  fontSize: 13,
+                  ],
                 ),
               ),
             ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: const Icon(
-                    Icons.info_outline_rounded,
-                    color: Colors.white54,
-                  ),
-                  tooltip: 'View Profile',
-                  onPressed: () => _openCharacterPreview(context, character),
-                ),
-                IconButton(
-                  icon: Icon(
-                    isOnCall
-                        ? Icons.phone_in_talk_rounded
-                        : Icons.call_rounded,
-                    color: isOnCall ? const Color(0xFF4CAF50) : Colors.white,
-                  ),
-                  tooltip: isOnCall
-                      ? 'Return to Call with ${character.name}'
-                      : 'Call ${character.name}',
-                  onPressed: () => _startCall(context, character),
-                ),
-              ],
-            ),
-            onTap: () => _openCharacterPreview(context, character),
           ),
         );
       },

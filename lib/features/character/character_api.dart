@@ -143,4 +143,29 @@ class CharacterApi {
       return null;
     }
   }
+
+  Future<List<Map<String, dynamic>>> getMemories(
+    String characterId, {
+    String userId = 'default_user',
+    int limit = 20,
+  }) async {
+    try {
+      final response = await _client.get(
+        Uri.parse(
+          '$baseUrl/characters/$characterId/memories?user_id=$userId&limit=$limit',
+        ),
+        headers: {'Accept': 'application/json'},
+      );
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final list = data['memories'] as List<dynamic>? ?? [];
+        return list
+            .map((item) => item as Map<String, dynamic>)
+            .toList();
+      }
+      return [];
+    } catch (_) {
+      return [];
+    }
+  }
 }

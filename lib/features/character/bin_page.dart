@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/theme/kin_brand.dart';
 import '../../models/kin_character.dart';
 import 'character_api.dart';
 
@@ -72,15 +73,15 @@ class _KinBinPageState extends State<KinBinPage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF16161A),
+        backgroundColor: KinBrand.cardDark,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+          side: const BorderSide(color: KinBrand.border),
         ),
         title: Text(
           'Delete ${character.name} permanently?',
           style: const TextStyle(
-            color: Colors.white,
+            color: KinBrand.seashell,
             fontSize: 18,
             fontWeight: FontWeight.w600,
           ),
@@ -140,15 +141,15 @@ class _KinBinPageState extends State<KinBinPage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF16161A),
+        backgroundColor: KinBrand.cardDark,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+          side: const BorderSide(color: KinBrand.border),
         ),
         title: const Text(
           'Empty Bin?',
           style: TextStyle(
-            color: Colors.white,
+            color: KinBrand.seashell,
             fontSize: 18,
             fontWeight: FontWeight.w600,
           ),
@@ -207,8 +208,9 @@ class _KinBinPageState extends State<KinBinPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: KinBrand.bgDark,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF09090B),
+        backgroundColor: KinBrand.bgDark,
         elevation: 0,
         title: Text(
           'Bin (${_binCharacters.length})',
@@ -216,6 +218,7 @@ class _KinBinPageState extends State<KinBinPage> {
             fontSize: 18,
             fontWeight: FontWeight.w600,
             letterSpacing: 1,
+            color: KinBrand.seashell,
           ),
         ),
         actions: [
@@ -244,7 +247,7 @@ class _KinBinPageState extends State<KinBinPage> {
   Widget _buildBody() {
     if (_loading && _binCharacters.isEmpty) {
       return const Center(
-        child: CircularProgressIndicator(color: Colors.white24),
+        child: CircularProgressIndicator(color: KinBrand.coral),
       );
     }
 
@@ -276,13 +279,13 @@ class _KinBinPageState extends State<KinBinPage> {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
-                color: Colors.white54,
+                color: KinBrand.seashell,
               ),
             ),
             const SizedBox(height: 6),
             const Text(
               'Characters you move to the Bin will appear here.',
-              style: TextStyle(fontSize: 14, color: Colors.white24),
+              style: TextStyle(fontSize: 14, color: Colors.white38),
             ),
           ],
         ),
@@ -297,10 +300,11 @@ class _KinBinPageState extends State<KinBinPage> {
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
-            color: const Color(0xFF141416),
+            color: KinBrand.primarySurface,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.06),
+              color: KinBrand.border,
+              width: 0.8,
             ),
           ),
           child: ListTile(
@@ -309,12 +313,12 @@ class _KinBinPageState extends State<KinBinPage> {
               vertical: 10,
             ),
             leading: CircleAvatar(
-              backgroundColor: const Color(0xFF222226),
+              backgroundColor: const Color(0xFF1E1E26),
               radius: 22,
               child: Text(
                 character.name.isNotEmpty ? character.name[0].toUpperCase() : '?',
                 style: const TextStyle(
-                  color: Colors.white70,
+                  color: KinBrand.seashell,
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
                 ),
@@ -323,7 +327,7 @@ class _KinBinPageState extends State<KinBinPage> {
             title: Text(
               character.name,
               style: const TextStyle(
-                color: Colors.white,
+                color: KinBrand.seashell,
                 fontWeight: FontWeight.w600,
                 fontSize: 16,
               ),
@@ -331,9 +335,9 @@ class _KinBinPageState extends State<KinBinPage> {
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                '${character.role} · In Bin',
+                '${character.role} · Put away',
                 style: const TextStyle(
-                  color: Colors.white38,
+                  color: Colors.white54,
                   fontSize: 13,
                 ),
               ),
