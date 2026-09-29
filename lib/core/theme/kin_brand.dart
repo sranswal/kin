@@ -1,23 +1,30 @@
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// Official KIN Brand Design System.
 ///
-/// Encapsulates official color palette, gradients, typography, and asset identifiers
-/// as defined in KIN brand guidelines.
+/// Encapsulates the official KIN color palette, gradients,
+/// typography, themes, and branded asset identifiers.
 class KinBrand {
   KinBrand._();
 
+  /// Initialize brand configuration.
+  ///
+  /// Prevent GoogleFonts from attempting network calls during
+  /// automated testing.
   static void init() {
-    // Prevent GoogleFonts from attempting network calls during automated testing
     if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) {
       GoogleFonts.config.allowRuntimeFetching = false;
     }
   }
 
-  // Official Colour Palette
+  // ---------------------------------------------------------------------------
+  // OFFICIAL KIN COLOUR PALETTE
+  // ---------------------------------------------------------------------------
+
   static const Color coral = Color(0xFFFF8A4C);
   static const Color coralRose = Color(0xFFFF5E7D);
   static const Color fuchsia = Color(0xFFD946EF);
@@ -25,46 +32,76 @@ class KinBrand {
   static const Color deepPurple = Color(0xFF3B1E78);
   static const Color seashell = Color(0xFFFFF5EE);
 
-  // Surface & Background Tones (Dark)
+  // ---------------------------------------------------------------------------
+  // DARK THEME SURFACES
+  // ---------------------------------------------------------------------------
+
   static const Color bgDark = Color(0xFF08080A);
   static const Color primarySurface = Color(0xFF111116);
   static const Color secondarySurface = Color(0xFF17171D);
   static const Color cardDark = Color(0xFF111116);
   static const Color cardSurface = Color(0xFF17171D);
   static const Color cardHover = Color(0xFF1E1E26);
+
   static const Color border = Color(0xFF262630);
   static const Color borderSubtle = Color(0x1FFFFFFF);
   static const Color borderLight = Color(0x1FFFFFFF);
 
-  // Surface & Background Tones (Light)
+  // ---------------------------------------------------------------------------
+  // LIGHT THEME SURFACES
+  // ---------------------------------------------------------------------------
+
   static const Color bgLight = Color(0xFFFFF5EE);
   static const Color cardLight = Color(0xFFFFFFFF);
   static const Color cardSurfaceLight = Color(0xFFFAF2EB);
   static const Color borderLightMode = Color(0xFFE8DBD0);
+
   static const Color textDark = Color(0xFF1D1426);
   static const Color textMuted = Color(0xFF6B5E78);
 
-  // Official Tagline
+  // ---------------------------------------------------------------------------
+  // BRAND COPY
+  // ---------------------------------------------------------------------------
+
   static const String tagline = 'Imagine them. Bring them to life.';
 
-  // Standardized Brand Asset Paths
+  // ---------------------------------------------------------------------------
+  // BRAND ASSET PATHS
+  // ---------------------------------------------------------------------------
+
   static const String primaryLogo = 'assets/images/primary_logo.png';
+
   static const String appIcon = 'assets/images/icon.png';
+
   static const String wordmark = 'assets/images/icon_wordmark.png';
+
+  static const String iconDark = 'assets/images/icon_dark.png';
+
+  static const String iconWordmarkDark = 'assets/images/icon_wordmark_dark.png';
+
   static const String taglineImage = 'assets/images/tagline.png';
+
   static const String featuresBanner = 'assets/images/features.png';
+
   static const String symbolSvg = 'assets/images/kin-symbol.svg';
 
-  // Asset Widget Helpers
+  // ---------------------------------------------------------------------------
+  // ASSET HELPERS
+  // ---------------------------------------------------------------------------
+
   static Widget featuresBannerWidget({
     double? height,
+    double? width,
     BoxFit fit = BoxFit.contain,
   }) {
     return Image.asset(
       featuresBanner,
       height: height,
+      width: width,
       fit: fit,
-      errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+      errorBuilder: (context, error, stackTrace) {
+        return const SizedBox.shrink();
+      },
     );
   }
 
@@ -78,7 +115,9 @@ class KinBrand {
       height: height,
       width: width,
       fit: fit,
-      errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+      errorBuilder: (context, error, stackTrace) {
+        return const SizedBox.shrink();
+      },
     );
   }
 
@@ -92,11 +131,16 @@ class KinBrand {
       height: height,
       width: width,
       fit: fit,
-      errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+      errorBuilder: (context, error, stackTrace) {
+        return const SizedBox.shrink();
+      },
     );
   }
 
-  // Official Gradients
+  // ---------------------------------------------------------------------------
+  // OFFICIAL KIN GRADIENTS
+  // ---------------------------------------------------------------------------
+
   static const LinearGradient primaryGradient = LinearGradient(
     colors: [coral, coralRose, fuchsia],
     begin: Alignment.topLeft,
@@ -121,8 +165,12 @@ class KinBrand {
     end: Alignment.bottomRight,
   );
 
-  // Typography (Poppins font family with clean fallbacks)
+  // ---------------------------------------------------------------------------
+  // TYPOGRAPHY
+  // ---------------------------------------------------------------------------
+
   static const String fontFamily = 'Poppins';
+
   static const List<String> fontFallbacks = [
     'Poppins',
     'Segoe UI',
@@ -172,18 +220,28 @@ class KinBrand {
     letterSpacing: 0.3,
   );
 
-  // Dark Theme (Primary Cinematic Experience)
+  // ---------------------------------------------------------------------------
+  // DARK THEME
+  // ---------------------------------------------------------------------------
+
   static ThemeData get darkThemeData {
     final base = ThemeData.dark();
+
     return base.copyWith(
       brightness: Brightness.dark,
+
+      // IMPORTANT:
+      // Dark mode uses the actual dark KIN background.
+      // Previously this was incorrectly set to #FFF5EE.
       scaffoldBackgroundColor: bgDark,
+
       textTheme: base.textTheme.apply(
         fontFamily: GoogleFonts.poppins().fontFamily ?? fontFamily,
         fontFamilyFallback: fontFallbacks,
         bodyColor: seashell,
         displayColor: seashell,
       ),
+
       colorScheme: const ColorScheme.dark(
         primary: coral,
         secondary: fuchsia,
@@ -191,8 +249,10 @@ class KinBrand {
         onSurface: seashell,
         onPrimary: Colors.white,
       ),
+
       appBarTheme: AppBarTheme(
         backgroundColor: bgDark,
+        foregroundColor: seashell,
         elevation: 0,
         centerTitle: false,
         titleTextStyle: GoogleFonts.poppins(
@@ -201,6 +261,7 @@ class KinBrand {
           color: seashell,
         ),
       ),
+
       cardTheme: CardThemeData(
         color: cardDark,
         elevation: 0,
@@ -209,6 +270,7 @@ class KinBrand {
           side: const BorderSide(color: border, width: 0.8),
         ),
       ),
+
       dialogTheme: DialogThemeData(
         backgroundColor: cardDark,
         shape: RoundedRectangleBorder(
@@ -216,6 +278,7 @@ class KinBrand {
           side: const BorderSide(color: border, width: 0.8),
         ),
       ),
+
       snackBarTheme: SnackBarThemeData(
         backgroundColor: cardSurface,
         contentTextStyle: GoogleFonts.poppins(color: seashell, fontSize: 14),
@@ -225,21 +288,30 @@ class KinBrand {
         ),
         behavior: SnackBarBehavior.floating,
       ),
+
+      dividerTheme: const DividerThemeData(color: border, thickness: 0.8),
     );
   }
 
-  // Light Theme (Polished Warm Seashell Experience)
+  // ---------------------------------------------------------------------------
+  // LIGHT THEME
+  // ---------------------------------------------------------------------------
+
   static ThemeData get lightThemeData {
     final base = ThemeData.light();
+
     return base.copyWith(
       brightness: Brightness.light,
+
       scaffoldBackgroundColor: bgLight,
+
       textTheme: base.textTheme.apply(
         fontFamily: GoogleFonts.poppins().fontFamily ?? fontFamily,
         fontFamilyFallback: fontFallbacks,
         bodyColor: textDark,
         displayColor: textDark,
       ),
+
       colorScheme: const ColorScheme.light(
         primary: coral,
         secondary: fuchsia,
@@ -247,8 +319,10 @@ class KinBrand {
         onSurface: textDark,
         onPrimary: Colors.white,
       ),
+
       appBarTheme: AppBarTheme(
         backgroundColor: bgLight,
+        foregroundColor: textDark,
         elevation: 0,
         centerTitle: false,
         titleTextStyle: GoogleFonts.poppins(
@@ -257,6 +331,7 @@ class KinBrand {
           color: textDark,
         ),
       ),
+
       cardTheme: CardThemeData(
         color: cardLight,
         elevation: 1,
@@ -265,6 +340,7 @@ class KinBrand {
           side: const BorderSide(color: borderLightMode, width: 0.8),
         ),
       ),
+
       dialogTheme: DialogThemeData(
         backgroundColor: cardLight,
         shape: RoundedRectangleBorder(
@@ -272,20 +348,32 @@ class KinBrand {
           side: const BorderSide(color: borderLightMode, width: 0.8),
         ),
       ),
+
       snackBarTheme: SnackBarThemeData(
         backgroundColor: textDark,
         contentTextStyle: GoogleFonts.poppins(color: seashell, fontSize: 14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         behavior: SnackBarBehavior.floating,
       ),
+
+      dividerTheme: const DividerThemeData(
+        color: borderLightMode,
+        thickness: 0.8,
+      ),
     );
   }
 
-  // Default theme accessor
+  // ---------------------------------------------------------------------------
+  // DEFAULT THEME
+  // ---------------------------------------------------------------------------
+
   static ThemeData get themeData => darkThemeData;
 }
 
-/// Centralized KIN Primary Branded Gradient Button.
+// =============================================================================
+// KIN PRIMARY BUTTON
+// =============================================================================
+
 class KinPrimaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -308,13 +396,15 @@ class KinPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final enabled = onPressed != null && !isLoading;
+
     return Container(
       height: height,
       decoration: BoxDecoration(
-        gradient: onPressed != null ? KinBrand.primaryGradient : null,
-        color: onPressed == null ? Colors.white12 : null,
+        gradient: enabled ? KinBrand.primaryGradient : null,
+        color: enabled ? null : Colors.white12,
         borderRadius: BorderRadius.circular(borderRadius),
-        boxShadow: onPressed != null
+        boxShadow: enabled
             ? [
                 BoxShadow(
                   color: KinBrand.coral.withValues(alpha: 0.35),
@@ -367,9 +457,20 @@ class KinPrimaryButton extends StatelessWidget {
   }
 }
 
-/// Vector Painter for the official KIN symbol: Speech bubble with organic tail,
-/// warm inner cutout chamber, 4-pointed imagination sparkle, and 5 audio waveform bars.
-/// 100% transparent vector rendering with zero baked-in backgrounds.
+// =============================================================================
+// KIN SYMBOL PAINTER
+// =============================================================================
+
+/// Vector rendering of the KIN symbol.
+///
+/// The symbol consists of:
+/// - Organic speech bubble
+/// - Flowing tail
+/// - Inner conversation chamber
+/// - Four-point imagination sparkle
+/// - Five voice waveform bars
+///
+/// Rendering is transparent and contains no baked-in background.
 class KinSymbolPainter extends CustomPainter {
   final bool darkInner;
 
@@ -378,12 +479,16 @@ class KinSymbolPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final scale = size.width / 512.0;
+
     canvas.save();
     canvas.scale(scale, scale);
 
     const rect512 = Rect.fromLTWH(0, 0, 512, 512);
 
-    // 1. Outer Speech Bubble Silhouette with Organic Curve & Tail
+    // -------------------------------------------------------------------------
+    // 1. OUTER SPEECH BUBBLE
+    // -------------------------------------------------------------------------
+
     final outerPaint = Paint()
       ..shader = const LinearGradient(
         colors: [
@@ -410,7 +515,10 @@ class KinSymbolPainter extends CustomPainter {
 
     canvas.drawPath(outerPath, outerPaint);
 
-    // 2. Inner Soft Organic Cutout/Chamber
+    // -------------------------------------------------------------------------
+    // 2. INNER CONVERSATION CHAMBER
+    // -------------------------------------------------------------------------
+
     final innerPaint = Paint()
       ..color = darkInner ? const Color(0xFF140D20) : KinBrand.seashell;
 
@@ -425,7 +533,10 @@ class KinSymbolPainter extends CustomPainter {
 
     canvas.drawPath(innerPath, innerPaint);
 
-    // 3. Central 4-Pointed Sparkle / Star of Imagination
+    // -------------------------------------------------------------------------
+    // 3. IMAGINATION SPARKLE
+    // -------------------------------------------------------------------------
+
     final sparklePaint = Paint()
       ..shader = const LinearGradient(
         colors: [Color(0xFFFFB366), KinBrand.coral, KinBrand.coralRose],
@@ -443,7 +554,10 @@ class KinSymbolPainter extends CustomPainter {
 
     canvas.drawPath(sparklePath, sparklePaint);
 
-    // 4. 5 Voice Waveform Bars (Conversational Voice-First Identity)
+    // -------------------------------------------------------------------------
+    // 4. VOICE WAVEFORM
+    // -------------------------------------------------------------------------
+
     final wavePaint = Paint()
       ..shader = const LinearGradient(
         colors: [KinBrand.coralRose, KinBrand.fuchsia, KinBrand.violet],
@@ -470,10 +584,16 @@ class KinSymbolPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant CustomPainter oldDelegate) {
+    return false;
+  }
 }
 
-/// Standalone transparent vector KIN symbol widget.
+// =============================================================================
+// KIN SYMBOL
+// =============================================================================
+
+/// Standalone transparent vector KIN symbol.
 class KinSymbol extends StatelessWidget {
   final double size;
   final bool darkInner;
@@ -493,8 +613,49 @@ class KinSymbol extends StatelessWidget {
   }
 }
 
-/// Official KIN Wordmark: Vector symbol paired with letterspaced Poppins "KIN".
-/// Completely transparent, zero white background rectangles.
+// =============================================================================
+// KIN WORDMARK
+// =============================================================================
+
+/// Official KIN wordmark.
+///
+/// Uses the supplied finalized KIN icon and wordmark assets.
+///
+class KinLogo extends StatelessWidget {
+  final double size;
+
+  const KinLogo({super.key, this.size = 32});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Image.asset(
+      isDark ? KinBrand.iconDark : KinBrand.appIcon,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+    );
+  }
+}
+
+class KinWordmarkText extends StatelessWidget {
+  final double height;
+
+  const KinWordmarkText({super.key, this.height = 32});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Image.asset(
+      isDark ? KinBrand.iconWordmarkDark : KinBrand.wordmark,
+      height: height,
+      fit: BoxFit.contain,
+    );
+  }
+}
+
 class KinWordmark extends StatelessWidget {
   final double symbolSize;
   final double fontSize;
@@ -513,25 +674,19 @@ class KinWordmark extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Image.asset(
-          'assets/images/icon.png',
-          height: fontSize * 1.2,
-          fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-        ),
-        const SizedBox(width: 4),
-        Image.asset(
-          'assets/images/icon_wordmark.png',
-          height: fontSize * 1.2,
-          fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-        ),
+        KinLogo(size: symbolSize),
+        const SizedBox(width: 16),
+        KinWordmarkText(height: fontSize),
       ],
     );
   }
 }
 
-/// Subtle Glassmorphic Secondary Button with refined border.
+// =============================================================================
+// KIN GLASS BUTTON
+// =============================================================================
+
+/// Subtle glass-style secondary button for the KIN dark interface.
 class KinGlassButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;

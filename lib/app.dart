@@ -193,7 +193,7 @@ class _KinHomePageState extends State<KinHomePage> {
                     child: const Text(
                       'Create someone.',
                       style: TextStyle(
-                        fontSize: 52,
+                        fontSize: 42,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -2,
                         color: Colors.white,
@@ -204,7 +204,7 @@ class _KinHomePageState extends State<KinHomePage> {
                   const Text(
                     'Bring them to life.',
                     style: TextStyle(
-                      fontSize: 52,
+                      fontSize: 38,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -2,
                       color: KinBrand.seashell,
